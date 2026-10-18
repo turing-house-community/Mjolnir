@@ -1,0 +1,22 @@
+import os
+import sys
+
+Import("env")
+
+sources = [
+	'efence.c',
+	'print.c',
+	'page.c'
+]
+
+libname = env.get('MJOLNIR_LIBNAME', 'efence')
+
+# Build a static library
+efence_static = env.Clone()
+efence_static.StaticLibrary(target = libname, source = sources)
+
+# Build a shared library
+efence_shared = env.Clone()
+if env['PLATFORM'] == 'posix':
+	efence_shared.Append(LIBS = ["pthread"])
+efence_shared.SharedLibrary(target = libname, source = sources)

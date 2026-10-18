@@ -1,0 +1,40 @@
+import os
+import sys
+import platform
+
+Import("*")
+
+libname = env.get('MJOLNIR_LIBNAME', 'efence')
+
+eflinked = env.Clone()
+eflinked.Append(LIBS = [File('#src/lib' + libname + '.a')])
+if env['PLATFORM'] == 'posix':
+	eflinked.Append(LIBS = ["pthread"])
+
+eftest = eflinked.Clone()
+eftest.Program(target = '#bin/eftest', source = ['eftest.c'])
+
+tstheap = eflinked.Clone()
+tstheap.Program(target = '#bin/tstheap', source = ['tstheap.c'])
+
+# UAF_test_harness is deliberately built as a plain binary against the
+# normal system allocator, NOT linked against libefence. Electric Fence is
+# injected into it at runtime via LD_PRELOAD by the benchmark scripts, so
+# the exact same harness binary can be tested against plain glibc, the
+# original unmodified EF, and both Mjolnir build modes without rebuilding.
+harness = env.Clone()
+if env['PLATFORM'] == 'posix':
+	harness.Append(LIBS = ["pthread"])
+harness.Program(target = '#bin/UAF_test_harness', source = ['UAF_test_harness.c'])
+
+# sanity_uaf is a tiny, deterministic, single-threaded use after free. It
+# exists only to prove the structured report layer and bug classifier are
+# wired up correctly (right fault address, right thread attribution, right
+# Type 1/Type 2 call) using a bug that is guaranteed to happen every single
+# run, before trusting the same layer to grade the much rarer concurrent
+# race in UAF_test_harness. Also built as a plain binary, run the same way
+# via LD_PRELOAD.
+sanity = env.Clone()
+if env['PLATFORM'] == 'posix':
+	sanity.Append(LIBS = ["pthread"])
+sanity.Program(target = '#bin/sanity_uaf', source = ['sanity_uaf.c'])

@@ -1,0 +1,5 @@
+label,caught,other_exit,total
+glibc (no guard pages),0,0,20
+Original EF (unsynchronized lock),17,3,20
+Mjolnir plain (locking fix only),0,0,20
+Mjolnir timestamp (full report layer),2,0,20

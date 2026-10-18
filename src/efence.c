@@ -29,7 +29,9 @@
  * to increase the amount of swap space in order to debug large programs that
  * perform lots of allocation, because of the per-buffer overhead.
  */
+#define _GNU_SOURCE
 #include "efence.h"
+#include "mjolnir.h"
 #include <stdlib.h>
 #include <unistd.h>
 #include <memory.h>
@@ -226,280 +228,29 @@ mutex_setup(void)
 	pthread_mutexattr_destroy(&attr);
 }
 
-static void
-lock(void)
+void
+EF_Lock(void)
 {
 	pthread_once(&mutex_once, mutex_setup);
 	pthread_mutex_lock(&mutex);
 }
 
-static void
-unlock(void)
+/*
+ * After fork() the child's copy of the mutex is still marked as owned by the
+ * forking thread's old thread id, so unlocking it fails. Build a fresh one.
+ */
+void
+EF_LockResetInChild(void)
+{
+	mutex_setup();
+}
+
+void
+EF_UnLock(void)
 {
 	pthread_mutex_unlock(&mutex);
 }
 
-#ifdef MJOLNIR_TIMESTAMP
-/* ===========================================================================
- * Mjolnir timestamp event log, bug classifier, and structured report layer.
- * =========================================================================== */
-#include <stdatomic.h>
-#include <signal.h>
-#include <stdint.h>
-#include <stdio.h>
-#include <string.h>
-#ifdef MJOLNIR_DEBUG_BT
-#include <execinfo.h>
-#include <ucontext.h>
-#include <dlfcn.h>
-#endif
-
-#define EVENT_LOG_CAPACITY 200000
-
-typedef enum _EventType {
-	EVENT_ALLOC = 0,
-	EVENT_FREE  = 1
-} EventType;
-
-typedef struct _EventLogEntry {
-	void       *address;   /* internalAddress of the slot */
-	size_t      size;
-	EventType   type;
-	pthread_t   thread_id;
-	uint64_t    seq;
-} EventLogEntry;
-
-static EventLogEntry       eventLog[EVENT_LOG_CAPACITY];
-static _Atomic uint64_t    eventLogCount   = 0;
-static _Atomic uint64_t    eventSeqCounter = 0;
-
-static void
-logEvent(void *address, size_t size, EventType type)
-{
-	uint64_t index = atomic_fetch_add(&eventLogCount, 1);
-	uint64_t seq   = atomic_fetch_add(&eventSeqCounter, 1);
-
-	if ( index >= EVENT_LOG_CAPACITY )
-		return; /* log full, drop the event rather than overflow */
-
-	eventLog[index].address   = address;
-	eventLog[index].size      = size;
-	eventLog[index].type      = type;
-	eventLog[index].thread_id = pthread_self();
-	eventLog[index].seq       = seq;
-}
-
-typedef enum _BugType {
-	BUG_TYPE_1_CLEAN_UAF = 0,
-	BUG_TYPE_2_ABA_REUSE = 1,
-	BUG_TYPE_UNKNOWN     = 2
-} BugType;
-
-static BugType
-classifyBug(void *faultAddress, uint64_t *outAllocSeq, uint64_t *outFreeSeq,
-            pthread_t *outAllocThread, pthread_t *outFreeThread)
-{
-	uint64_t count = eventLogCount;
-	if ( count > EVENT_LOG_CAPACITY )
-		count = EVENT_LOG_CAPACITY;
-
-	int64_t lastFreeIndex = -1;
-	int64_t lastAllocIndex = -1;
-	int64_t allocBeforeFreeIndex = -1;
-
-	for ( uint64_t i = 0; i < count; i++ ) {
-		if ( eventLog[i].address != faultAddress )
-			continue;
-
-		if ( eventLog[i].type == EVENT_FREE ) {
-			lastFreeIndex = (int64_t)i;
-			allocBeforeFreeIndex = lastAllocIndex;
-		} else {
-			lastAllocIndex = (int64_t)i;
-		}
-	}
-
-	if ( lastFreeIndex == -1 )
-		return BUG_TYPE_UNKNOWN;
-
-	if ( outFreeSeq )
-		*outFreeSeq = eventLog[lastFreeIndex].seq;
-	if ( outFreeThread )
-		*outFreeThread = eventLog[lastFreeIndex].thread_id;
-
-	if ( allocBeforeFreeIndex != -1 ) {
-		if ( outAllocSeq )
-			*outAllocSeq = eventLog[allocBeforeFreeIndex].seq;
-		if ( outAllocThread )
-			*outAllocThread = eventLog[allocBeforeFreeIndex].thread_id;
-	}
-
-	if ( lastAllocIndex != -1 && lastAllocIndex > lastFreeIndex )
-		return BUG_TYPE_2_ABA_REUSE;
-
-	return BUG_TYPE_1_CLEAN_UAF;
-}
-
-static Slot *
-findSlotByFaultAddress(void *faultAddress)
-{
-	Slot *slot = allocationList;
-	size_t count = slotCount;
-
-	for ( ; count > 0; count-- ) {
-		char *start = (char *)slot->internalAddress;
-		char *end   = start + slot->internalSize;
-
-		if ( (char *)faultAddress >= start && (char *)faultAddress < end )
-			return slot;
-
-		slot++;
-	}
-	return 0;
-}
-
-/*
- * Only the first thread to fault gets to print a report. With several
- * threads racing on the same unprotected harness, two threads can hit
- * their own SIGSEGV within microseconds of each other; without this
- * guard both would run the handler concurrently and interleave their
- * fprintf() calls into stderr, producing a garbled or truncated report
- * (this was observed directly: some runs produced a report cut off
- * after only the first line). _exit() terminates the whole process
- * immediately, including every other thread, so letting only the
- * first thread through and having every later one exit without
- * printing anything is enough; there is nothing left for them to race
- * against once the first thread has already called _exit().
- */
-static atomic_flag reportInProgress = ATOMIC_FLAG_INIT;
-
-static void
-sigsegvHandler(int sig, siginfo_t *info, void *ucontextArg)
-{
-	(void)sig;
-
-	if ( atomic_flag_test_and_set(&reportInProgress) ) {
-		/*
-		 * Another thread already won the race to report. _exit()
-		 * terminates the entire process immediately, so if this
-		 * thread called it too, it could tear the process down
-		 * before the winning thread finishes printing, truncating
-		 * its report (observed directly: some runs produced only
-		 * the first couple of lines). Block forever instead, and
-		 * let the winning thread's own _exit() be the only thing
-		 * that ends the process.
-		 */
-		for ( ;; )
-			pause();
-	}
-
-	void *faultAddress = info->si_addr;
-
-#ifdef MJOLNIR_DEBUG_BT
-	{
-		ucontext_t *uc = (ucontext_t *)ucontextArg;
-		void *rip = (void *)uc->uc_mcontext.gregs[REG_RIP];
-		Dl_info dli;
-		if ( dladdr(rip, &dli) ) {
-			fprintf(stderr, "[debug] faulting RIP=%p  in %s (%s+0x%lx)\n",
-			    rip, dli.dli_fname ? dli.dli_fname : "?",
-			    dli.dli_sname ? dli.dli_sname : "?",
-			    dli.dli_saddr ? (unsigned long)((char*)rip - (char*)dli.dli_saddr) : 0UL);
-		} else {
-			fprintf(stderr, "[debug] faulting RIP=%p  (dladdr failed)\n", rip);
-		}
-	}
-#else
-	(void)ucontextArg;
-#endif
-
-	/*
-	 * allocationList's own memory is normally access-denied by EF
-	 * itself (Page_DenyAccess) except while actively being mutated
-	 * under the lock, the same reason realloc() has to explicitly
-	 * reopen it (Page_AllowAccess(allocationList, ...)) before
-	 * touching it. This handler runs asynchronously; if another
-	 * thread is still running normally, it can legitimately call
-	 * Page_DenyAccess(allocationList, ...) again the moment it
-	 * finishes its own malloc()/free(), right out from under this
-	 * handler's read, even though this handler already called
-	 * Page_AllowAccess once itself (this was observed directly: some
-	 * runs produced a report truncated right after the fault address
-	 * line, exactly where the next line reads slot->internalSize).
-	 * Taking EF's own lock here keeps every other thread out of
-	 * malloc()/free()/realloc() for as long as this handler is
-	 * printing, so allocationList cannot be re-protected out from
-	 * under it. The faulting thread itself cannot already be holding
-	 * this lock (the fault is on the harness's own user data, not on
-	 * anything inside a locked EF routine), and the lock is never
-	 * released: this handler always ends in _exit(), so there is no
-	 * matching unlock() to write.
-	 */
-	lock();
-	Page_AllowAccess(allocationList, allocationListSize);
-	Slot *slot = findSlotByFaultAddress(faultAddress);
-
-
-	fprintf(stderr, "\n================ Mjolnir bug report ================\n");
-	fprintf(stderr, "Fault address: %p\n", faultAddress);
-
-	if ( !slot ) {
-		fprintf(stderr, "This address was not found in any tracked slot.\n");
-		fprintf(stderr, "This may be an overrun/underrun rather than a UAF.\n");
-		fprintf(stderr, "======================================================\n");
-		fflush(stderr);
-		_exit(139);
-	}
-
-	uint64_t allocSeq = 0, freeSeq = 0;
-	pthread_t allocThread = 0, freeThread = 0;
-	BugType type = classifyBug(slot->internalAddress, &allocSeq, &freeSeq,
-	                            &allocThread, &freeThread);
-
-	fprintf(stderr, "Allocation size:     %zu bytes\n", slot->internalSize);
-	fprintf(stderr, "Accessed by thread:  %lu\n", (unsigned long)pthread_self());
-	fprintf(stderr, "Allocated by thread: %lu (event #%lu)\n",
-	    (unsigned long)allocThread, (unsigned long)allocSeq);
-	fprintf(stderr, "Freed by thread:     %lu (event #%lu)\n",
-	    (unsigned long)freeThread, (unsigned long)freeSeq);
-
-	switch (type) {
-		case BUG_TYPE_1_CLEAN_UAF:
-			fprintf(stderr, "Bug type: Type 1, clean use after free\n");
-			fprintf(stderr, "(memory accessed after free, not yet reused by a new allocation)\n");
-			break;
-		case BUG_TYPE_2_ABA_REUSE:
-			fprintf(stderr, "Bug type: Type 2, ABA style reuse\n");
-			fprintf(stderr, "(memory accessed after being freed AND reused for a new allocation)\n");
-			break;
-		default:
-			fprintf(stderr, "Bug type: unknown, no free recorded for this address\n");
-	}
-
-	fprintf(stderr, "======================================================\n");
-	fflush(stderr);
-	_exit(139);
-}
-
-static void
-installSignalHandler(void)
-{
-	struct sigaction sa;
-
-	/*
-	 * Force stderr to unbuffered mode so a report is never lost or
-	 * truncated by _exit() cutting off a still-buffered stdio stream,
-	 * on top of the explicit fflush() calls above.
-	 */
-	setvbuf(stderr, NULL, _IONBF, 0);
-
-	memset(&sa, 0, sizeof(sa));
-	sa.sa_sigaction = sigsegvHandler;
-	sa.sa_flags = SA_SIGINFO;
-	sigemptyset(&sa.sa_mask);
-	sigaction(SIGSEGV, &sa, NULL);
-}
-#endif /* MJOLNIR_TIMESTAMP */
 
 /*
  * internalError is called for those "shouldn't happen" errors in the
@@ -650,8 +401,9 @@ initialize(void)
 	if ( EF_DISABLE_BANNER == 0 )
 		EF_Print(enabled);
 
+	Slab_Init();
 #ifdef MJOLNIR_TIMESTAMP
-	installSignalHandler();
+	Report_Install();
 #endif
 }
 
@@ -728,8 +480,8 @@ allocateMoreSlots(void)
  * so that it won't waste even more. It's slow, but thrashing because your
  * working set is too big for a system's RAM is even slower. 
  */
-extern C_LINKAGE void *
-memalign(size_t alignment, size_t userSize)
+static void *
+legacyMemalign(size_t alignment, size_t userSize, void *pc)
 {
 	register Slot *	slot;
 	register size_t	count;
@@ -918,33 +670,20 @@ memalign(size_t alignment, size_t userSize)
 	fullSlot->userAddress = address;
 	fullSlot->userSize = userSize;
 
-#ifdef MJOLNIR_TIMESTAMP
 	/*
-	 * Capture these out of the Slot structure BEFORE denying access to
-	 * allocationList below. fullSlot is a pointer into allocationList
-	 * itself, so reading fullSlot->internalAddress/internalSize after
-	 * that table has been made PROT_NONE would immediately re-fault,
-	 * this time inside Mjolnir's own logging code rather than on any
-	 * user allocation. This was the actual explanation for every
-	 * "mode=4 (INTERNAL_USE), eventLogCount=0" fault seen while this
-	 * layer was first being brought up: the structured report layer
-	 * was literally catching itself, not the harness's UAF.
+	 * Capture before denying access to allocationList: fullSlot points into
+	 * it, so reading it afterwards would fault inside the allocator itself.
 	 */
-	void   *loggedAddress = fullSlot->internalAddress;
-	size_t  loggedSize    = fullSlot->internalSize;
-#endif
+	{
+		void   *loggedUser = fullSlot->userAddress;
+		size_t  loggedSize = fullSlot->userSize;
 
-	/*
-	 * Make the pool's internal memory inaccessable, so that the program
-	 * being debugged can't stomp on it.
-	 */
-	if ( !internalUse )
-		Page_DenyAccess(allocationList, allocationListSize);
-
-#ifdef MJOLNIR_TIMESTAMP
-	if ( !internalUse )
-		logEvent(loggedAddress, loggedSize, EVENT_ALLOC);
-#endif
+		if ( !internalUse )
+			Page_DenyAccess(allocationList, allocationListSize);
+		if ( !internalUse )
+			EvLog_Record((uintptr_t)loggedUser & ~(uintptr_t)(MJ_PAGE_BYTES - 1),
+			             0, 0, loggedSize, MJ_EV_ALLOC, pc);
+	}
 
 	return address;
 }
@@ -1004,22 +743,20 @@ slotForInternalAddressPreviousTo(void * address)
 	return 0;
 }
 
-extern C_LINKAGE void
-free(void * address)
+/* Caller holds the lock and has handled address == 0. */
+static void
+freeImpl(void * address, void *pc)
 {
 	Slot *	slot;
 	Slot *	previousSlot = 0;
 	Slot *	nextSlot = 0;
 
-        lock();
-
-        if ( address == 0 ) {
-                unlock();
-                return;
-        }
-
 	if ( allocationList == 0 )
 		EF_Abort("free() called before first malloc().");
+
+	/* Small blocks live in the slot allocator and never touch the list. */
+	if ( Slab_Free(address, pc) )
+		return;
 
 	if ( !noAllocationListProtection )
 		Page_AllowAccess(allocationList, allocationListSize);
@@ -1044,9 +781,9 @@ free(void * address)
 	else
 		slot->mode = FREE;
 
-#ifdef MJOLNIR_TIMESTAMP
-	logEvent(slot->internalAddress, slot->internalSize, EVENT_FREE);
-#endif
+	if ( !internalUse )
+		EvLog_Record((uintptr_t)slot->userAddress & ~(uintptr_t)(MJ_PAGE_BYTES - 1),
+		             0, 0, slot->userSize, MJ_EV_FREE, pc);
 
        if ( EF_FREE_WIPES )
                memset(slot->userAddress, 0xbd, slot->userSize);
@@ -1092,108 +829,147 @@ free(void * address)
 
 	if ( !noAllocationListProtection )
 		Page_DenyAccess(allocationList, allocationListSize);
-
-        unlock();
 }
 
-extern C_LINKAGE void *
-realloc(void * oldBuffer, size_t newSize)
+/* Caller holds the lock. Chooses the slot allocator or the guard page one. */
+static void *
+allocate(size_t alignment, size_t size, void *pc)
 {
-	void *	newBuffer = malloc(newSize);
+	if ( allocationList == 0 )
+		initialize();
 
-        lock();
+	/* 0 means the default, which is only known once initialize() has run. */
+	if ( alignment == 0 )
+		alignment = EF_ALIGNMENT;
 
-	if ( oldBuffer ) {
-		size_t	size;
-		Slot *	slot;
+	if ( size == 0 && !EF_ALLOW_MALLOC_0 )
+		EF_Abort("Allocating 0 bytes, probably a bug.");
 
-		Page_AllowAccess(allocationList, allocationListSize);
-		noAllocationListProtection = 1;
-		
-		slot = slotForUserAddress(oldBuffer);
+	if ( !internalUse && Slab_Eligible(size, alignment) )
+		return Slab_Alloc(size, pc);
+	return legacyMemalign(alignment, size, pc);
+}
 
-		if ( slot == 0 )
-			EF_Abort(
-			 "realloc(%a, %d): address not from malloc()."
-			,oldBuffer
-			,newSize);
-
-		if ( newSize < (size = slot->userSize) )
-			size = newSize;
-
-		if ( size > 0 )
-			memcpy(newBuffer, oldBuffer, size);
-
-		free(oldBuffer);
-		noAllocationListProtection = 0;
-		Page_DenyAccess(allocationList, allocationListSize);
-
-		if ( size < newSize )
-			memset(&(((char *)newBuffer)[size]), 0, newSize - size);
-		
-		/* Internal memory was re-protected in free() */
-	}
-	unlock();
-
-	return newBuffer;
+extern C_LINKAGE void
+free(void * address)
+{
+	if ( address == 0 )
+		return;
+	EF_Lock();
+	freeImpl(address, __builtin_return_address(0));
+	EF_UnLock();
 }
 
 extern C_LINKAGE void *
 malloc(size_t size)
 {
-        void  *allocation;
+	void *p;
 
-        /*
-         * lock() is called first, so the allocationList == 0 check and the
-         * initialize() call it guards run while the mutex is already held.
-         * If two threads both call malloc() for the first time at once,
-         * only one gets through lock() first, initializes everything, and
-         * releases; the second then sees allocationList already set and
-         * skips initialize() entirely, instead of both racing on it. The
-         * old code checked allocationList == 0 before taking any lock at
-         * all, and called pthread_mutex_init() on an already-live mutex
-         * with no guard whatsoever, which was itself a race on first use.
-         */
-        lock();
+	/* Lock first so a racing first call initializes exactly once. */
+	EF_Lock();
+	p = allocate(0, size, __builtin_return_address(0));
+	EF_UnLock();
+	return p;
+}
 
-        if ( allocationList == 0 ) {
-                initialize();   /* This sets EF_ALIGNMENT */
-        }
+extern C_LINKAGE void *
+memalign(size_t alignment, size_t size)
+{
+	void *p;
 
-        allocation=memalign(EF_ALIGNMENT, size);
-
-        unlock();
-
-	return allocation;
+	EF_Lock();
+	p = allocate(alignment, size, __builtin_return_address(0));
+	EF_UnLock();
+	return p;
 }
 
 extern C_LINKAGE void *
 calloc(size_t nelem, size_t elsize)
 {
 	size_t	size = nelem * elsize;
-        void * allocation;
-        
-        lock();
-       
-        allocation = malloc(size);
-        memset(allocation, 0, size);
-        unlock();
+	void *	p;
 
-	return allocation;
+	if ( elsize != 0 && size / elsize != nelem )
+		return 0;
+	EF_Lock();
+	p = allocate(0, size, __builtin_return_address(0));
+	memset(p, 0, size);
+	EF_UnLock();
+	return p;
 }
 
-/*
- * This will catch more bugs if you remove the page alignment, but it
- * will break some software.
- */
+extern C_LINKAGE void *
+realloc(void * oldBuffer, size_t newSize)
+{
+	void *	pc = __builtin_return_address(0);
+	void *	newBuffer;
+	size_t	size = 0;
+
+	EF_Lock();
+	newBuffer = allocate(0, newSize, pc);
+
+	if ( oldBuffer ) {
+		if ( !Slab_SizeOf(oldBuffer, &size) ) {
+			Slot *	slot;
+
+			Page_AllowAccess(allocationList, allocationListSize);
+			slot = slotForUserAddress(oldBuffer);
+			if ( slot == 0 )
+				EF_Abort("realloc(%a, %d): address not from malloc()."
+				 ,oldBuffer ,newSize);
+			size = slot->userSize;
+			Page_DenyAccess(allocationList, allocationListSize);
+		}
+		if ( newSize < size )
+			size = newSize;
+		if ( size > 0 )
+			memcpy(newBuffer, oldBuffer, size);
+		freeImpl(oldBuffer, pc);
+		if ( size < newSize )
+			memset(&(((char *)newBuffer)[size]), 0, newSize - size);
+	}
+	EF_UnLock();
+	return newBuffer;
+}
+
+/* Page aligned, so always the guard page layout. */
 extern C_LINKAGE void *
 valloc (size_t size)
 {
-        void * allocation;
-       
-        lock();
-        allocation= memalign(bytesPerPage, size);
-        unlock();
-       
-        return allocation;
+	void * p;
+
+	EF_Lock();
+	p = allocate(bytesPerPage ? bytesPerPage : Page_Size(), size,
+	             __builtin_return_address(0));
+	EF_UnLock();
+	return p;
 }
+
+#ifdef MJOLNIR_TIMESTAMP
+/* Find the guard page block holding addr. Caller holds the lock. */
+int
+EF_LegacyLookup(uintptr_t addr, LegacyHit *hit)
+{
+	Slot *	slot;
+	size_t	count;
+
+	if ( allocationList == 0 )
+		return 0;
+	Page_AllowAccess(allocationList, allocationListSize);
+	for ( slot = allocationList, count = slotCount; count > 0; count--, slot++ ) {
+		uintptr_t start = (uintptr_t)slot->internalAddress;
+
+		if ( slot->mode == NOT_IN_USE || slot->mode == INTERNAL_USE )
+			continue;
+		if ( addr >= start && addr < start + slot->internalSize ) {
+			hit->internalAddress = start;
+			hit->internalSize    = slot->internalSize;
+			hit->userAddress     = slot->userAddress;
+			hit->userSize        = slot->userSize;
+			hit->mode = (slot->mode == ALLOCATED) ? 0 : 1;
+			return 1;
+		}
+	}
+	return 0;
+}
+#endif

@@ -38,3 +38,10 @@ sanity = env.Clone()
 if env['PLATFORM'] == 'posix':
 	sanity.Append(LIBS = ["pthread"])
 sanity.Program(target = '#bin/sanity_uaf', source = ['sanity_uaf.c'])
+
+# slot_test checks the 128 byte slot allocator (alignment, isolation,
+# realloc across both layouts, threads, fork). Run it under LD_PRELOAD.
+slot = env.Clone()
+if env['PLATFORM'] == 'posix':
+	slot.Append(LIBS = ["pthread"])
+slot.Program(target = '#bin/slot_test', source = ['slot_test.c'])

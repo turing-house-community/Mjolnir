@@ -38,5 +38,5 @@ size_t			Page_Size(void);
 void			EF_Abort(const char * message, ...);
 void			EF_Exit(const char * message, ...);
 void			EF_Print(const char * message, ...);
-void			EF_Lock();
-void			EF_UnLock();
+void			EF_Lock(void);
+void			EF_UnLock(void);

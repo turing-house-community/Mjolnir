@@ -6,7 +6,11 @@ Import("env")
 sources = [
 	'efence.c',
 	'print.c',
-	'page.c'
+	'page.c',
+	'ptrmap.c',
+	'slab.c',
+	'evlog.c',
+	'report.c'
 ]
 
 libname = env.get('MJOLNIR_LIBNAME', 'efence')

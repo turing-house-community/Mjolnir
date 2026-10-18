@@ -70,8 +70,6 @@ This also builds `bin/eftest` and `bin/tstheap` (EF's own original
 tests, now linked against whichever mode was built last),
 `bin/UAF_test_harness`, and `bin/sanity_uaf`.
 
-To reliably recreate my findings and statistics, run reports/make_report.py
-
 ## The locking fix
 
 The original `lock()`/`unlock()` in `efence.c` used `getpid()` to
@@ -240,3 +238,40 @@ guard page fault) or constructing a direct unit test against
 - Type 2 (ABA reuse) classification is implemented and logically
   sound, but is not expected to appear in a live run under
   `EF_PROTECT_FREE=1`, for the reason above.
+
+## Version 2: slot allocator, rdtsc, per page ring logs, PC in reports
+
+**128 byte slots.** Requests up to 1024 bytes (8 slots) come from 128 byte
+slots, 32 per 4 KB page. A slot address is 128 byte aligned, so its low 7
+bits are flags (allocated, protected, retired, reused). A page address is
+4 KB aligned, so its low 12 bits are page flags (closed, protected).
+Bigger requests, valloc, and the allocator's own memory still use the
+original guard page layout.
+
+**Why catch rate does not drop.** One page has one protection setting, so
+slots sharing a virtual page could not fault individually. Instead the
+physical page lives in a memfd and every block gets its own virtual alias
+of it. Freeing a block makes only that alias PROT_NONE (the slot
+protection bit). Neighbours keep working, and a stale pointer still
+faults on the exact instruction. When a page is full and has no live block
+its home mapping is denied and its RAM is released (the page protection bit).
+With EF_PROTECT_FREE=0, freed blocks go to a per size FIFO and are reused
+only after 64 are waiting. Set EF_DISABLE_SLOTS=1 to turn slots off.
+
+**Tradeoff.** A small block no longer has a guard page right after it, so
+an overrun inside its own slot is not a fault any more. Use
+EF_DISABLE_SLOTS=1 (or EF_PROTECT_BELOW=1) for the original overrun
+test, for example `EF_DISABLE_SLOTS=1 LD_PRELOAD=... ./bin/eftest`.
+
+**Timestamps and logs (timestamp build).** Events are stamped with rdtsc
+(no shared counter, no lock contention). Logs are kept per page in a hash
+map; each page has a 64 entry circular array with an `oldest` index, so old
+events are overwritten and memory per page is fixed.
+
+**Reports** now include the faulting program counter (function+offset and
+file:line when addr2line and -g are available), read or write, and the
+call site, thread and time of the allocation and the free. Type 2 now also
+means a slot that was recycled (ambiguous, reported as such).
+
+New test: `bin/slot_test` (run under LD_PRELOAD). Catch rate of the
+harness is measured with `reports/run_benchmark.sh N`.

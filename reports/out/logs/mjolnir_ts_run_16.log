@@ -1,0 +1,11 @@
+
+================ Mjolnir bug report ================
+Fault address: 0x7f5f2d232a80 (read)
+Faulting PC:   0x400708 in 0x400708 (UAF_test_harness.c:87)
+Faulting thread: 140046831498944
+Block:        8 bytes at 0x7f5f2d232a80 (slot 21, 1 slot of page 0x7f5f2d248000)
+Flags:        slot PROTECTED RETIRED, page open
+Allocated by thread 140046949861056 at 0x4005b0 (UAF_test_harness.c:58), 459.1 us before the fault
+Freed by     thread 140046891026112 at 0x400686 (UAF_test_harness.c:67), 17.4 us before the fault
+Bug type:     Type 1, clean use after free. The block was freed and not reused.
+======================================================

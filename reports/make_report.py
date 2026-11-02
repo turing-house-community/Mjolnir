@@ -42,10 +42,10 @@ def parse_mjolnir_ts_reports(log_dir):
 		reports.append({
 			"run": os.path.basename(path),
 			"fault_address": grab(r"Fault address:\s*(\S+)"),
-			"size": grab(r"Allocation size:\s*(\d+)"),
-			"accessed_by": grab(r"Accessed by thread:\s*(\d+)"),
-			"allocated_by": grab(r"Allocated by thread:\s*(\d+)"),
-			"freed_by": grab(r"Freed by thread:\s*(\d+)"),
+			"size": grab(r"(?:Allocation size:\s*|Block:\s*)(\d+)"),
+			"accessed_by": grab(r"(?:Accessed by thread:\s*|Faulting thread:\s*)(\d+)"),
+			"allocated_by": grab(r"Allocated by\s*(?:thread:?\s*)(\d+)"),
+			"freed_by": grab(r"Freed by\s*(?:thread:?\s*)(\d+)"),
 			"bug_type": grab(r"Bug type:\s*(.+)"),
 		})
 	return reports
@@ -90,9 +90,9 @@ def main():
 		)
 	lines.append("")
 
-	orig = by_label.get("Original EF (unsynchronized lock)")
-	plain = by_label.get("Mjolnir plain (locking fix only)")
-	ts = by_label.get("Mjolnir timestamp (full report layer)")
+	orig = next((r for k, r in by_label.items() if "original" in k.lower()), None)
+	plain = next((r for k, r in by_label.items() if "plain" in k.lower()), None)
+	ts = next((r for k, r in by_label.items() if "timestamp" in k.lower()), None)
 
 	lines.append("## Reading the table")
 	lines.append("")

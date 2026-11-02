@@ -139,19 +139,11 @@ run_sweep "glibc (no guard pages)" "" "glibc" >> "$RESULTS_FILE"
 echo "-- original unmodified Electric Fence (before) --"
 run_sweep "Original EF (unsynchronized lock)" "$ORIG_BUILD/libefence_original.so" "original" >> "$RESULTS_FILE"
 
-echo "-- Mjolnir v1 (locking fix + global counter log), for comparison --"
-V1="$OUT_DIR/v1_build"; mkdir -p "$V1"
-for f in efence print page; do
-	gcc -g -O0 -fPIC -DMJOLNIR_TIMESTAMP -I"$SCRIPT_DIR/mjolnir_v1_src" -c "$SCRIPT_DIR/mjolnir_v1_src/$f.c" -o "$V1/$f.os" || exit 1
-done
-gcc -shared -o "$V1/libv1.so" "$V1"/*.os -lpthread || exit 1
-run_sweep "Mjolnir v1 (global counter log)" "$V1/libv1.so" "mjolnir_v1" >> "$RESULTS_FILE"
+echo "-- Mjolnir plain (locking fix + 128 byte slots, no report layer) --"
+run_sweep "Mjolnir plain (locking fix + slots)" "$REPO_ROOT/src/libefence.so" "mjolnir_plain" >> "$RESULTS_FILE"
 
-echo "-- Mjolnir v2, locking fix + 128 byte slots, no report layer --"
-run_sweep "Mjolnir v2 plain (locking fix + slots)" "$REPO_ROOT/src/libefence.so" "mjolnir_plain" >> "$RESULTS_FILE"
-
-echo "-- Mjolnir, locking fix + event log + classifier + report layer (after) --"
-run_sweep "Mjolnir v2 timestamp (slots + rdtsc ring log + PC report)" "$REPO_ROOT/src/libefence_ts.so" "mjolnir_ts" >> "$RESULTS_FILE"
+echo "-- Mjolnir timestamp (locking fix + 2-level per-thread log + classifier + report layer) --"
+run_sweep "Mjolnir timestamp (slots + per-thread log + PC report)" "$REPO_ROOT/src/libefence_ts.so" "mjolnir_ts" >> "$RESULTS_FILE"
 
 cat "$RESULTS_FILE"
 

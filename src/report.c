@@ -194,8 +194,10 @@ readContext(void *ucArg, FaultInfo *fi)
 }
 
 /* ------------------------------------------------------------------------
- * Classification from a page log.
+ * Classification from 2-level per-thread logs.
  * ------------------------------------------------------------------------ */
+#define MAX_REPLAY_EVENTS 4096
+
 typedef struct {
 	const EvLogEntry *lastFree;
 	const EvLogEntry *allocBeforeFree;
@@ -205,22 +207,17 @@ typedef struct {
 } History;
 
 static void
-replay(const PageLog *pl, unsigned slot, unsigned nslots, int legacy,
-       History *h)
+replayEvents(const EvLogEntry *events, size_t count, int wrapped, History *h)
 {
-	uint32_t i;
+	size_t i;
 
 	memset(h, 0, sizeof(*h));
-	if ( !pl )
-		return;
-	h->wrapped = pl->total > pl->count;
+	h->wrapped = wrapped;
 
-	/* Walk oldest to newest. Keep the newest alloc seen before each free. */
-	for ( i = 0; i < pl->count; i++ ) {
-		const EvLogEntry *e = &pl->e[(pl->oldest + i) % MJ_LOG_CAP];
+	/* Walk oldest to newest according to coordinated logical sequence */
+	for ( i = 0; i < count; i++ ) {
+		const EvLogEntry *e = &events[i];
 
-		if ( !legacy && (e->slot != slot || e->nslots != nslots) )
-			continue;
 		if ( e->type == MJ_EV_FREE ) {
 			h->lastFree = e;
 			h->allocBeforeFree = h->newestAlloc;
@@ -250,13 +247,17 @@ printHistory(const History *h, double cpn, uint64_t fault_tsc)
 static void
 printSlabReport(const SlabHit *hit, const FaultInfo *fi, double cpn)
 {
-	uintptr_t        pageKey = MJ_TAG_ADDR(hit->pageTag, MJ_PAGE_FLAG_MASK);
-	const PageLog   *pl = EvLog_Find(pageKey);
-	History          h;
-	int              reused = (hit->slotTag & MJ_SLOT_REUSED) != 0;
-	int              freed  = (hit->slotTag & MJ_SLOT_PROTECTED) != 0;
+	uintptr_t         pageKey = MJ_TAG_ADDR(hit->pageTag, MJ_PAGE_FLAG_MASK);
+	static EvLogEntry events[MAX_REPLAY_EVENTS];
+	int               wrapped = 0;
+	size_t            count;
+	History           h;
+	int               reused = (hit->slotTag & MJ_SLOT_REUSED) != 0;
+	int               freed  = (hit->slotTag & MJ_SLOT_PROTECTED) != 0;
 
-	replay(pl, hit->firstSlot, hit->nslots, 0, &h);
+	count = EvLog_Collect(pageKey, hit->firstSlot, hit->nslots, 0,
+	                      events, MAX_REPLAY_EVENTS, &wrapped);
+	replayEvents(events, count, wrapped, &h);
 
 	fprintf(stderr, "Block:        %zu bytes at %p (slot %u, %u slot%s of "
 	        "page %p)\n", hit->userSize, (void *)hit->userAddress,
@@ -270,21 +271,21 @@ printSlabReport(const SlabHit *hit, const FaultInfo *fi, double cpn)
 	printHistory(&h, cpn, fi->tsc);
 
 	if ( !freed ) {
-		fprintf(stderr, "Bug type:     not a use after free, the block is "
+		fprintf(stderr, "Bug type: not a use after free, the block is "
 		        "still allocated\n");
 	}
 	else if ( reused || h.allocs >= 2 ) {
-		fprintf(stderr, "Bug type:     Type 2, reuse. This slot was handed "
+		fprintf(stderr, "Bug type: Type 2, reuse. This slot was handed "
 		        "out more than once, so the stale\n"
 		        "              pointer may belong to an earlier owner "
 		        "(ambiguous, check both alloc sites)\n");
 	}
 	else if ( h.lastFree ) {
-		fprintf(stderr, "Bug type:     Type 1, clean use after free. The "
+		fprintf(stderr, "Bug type: Type 1, clean use after free. The "
 		        "block was freed and not reused.\n");
 	}
 	else {
-		fprintf(stderr, "Bug type:     unknown, no free in the log%s\n",
+		fprintf(stderr, "Bug type: unknown, no free in the log%s\n",
 		        h.wrapped ? " (history pruned)" : "");
 	}
 }
@@ -292,34 +293,29 @@ printSlabReport(const SlabHit *hit, const FaultInfo *fi, double cpn)
 static void
 printLegacyReport(const LegacyHit *hit, const FaultInfo *fi, double cpn)
 {
-	const PageLog *pl = 0;
-	uintptr_t      page = fi->fault & ~MJ_PAGE_FLAG_MASK;
-	History        h;
-	int            i;
+	uintptr_t         page = fi->fault & ~MJ_PAGE_FLAG_MASK;
+	static EvLogEntry events[MAX_REPLAY_EVENTS];
+	int               wrapped = 0;
+	size_t            count = 0;
+	History           h;
+	int               i;
 
 	/* Legacy blocks log under the page holding their user address. Walk
 	 * back a few pages so faults deep inside a large block still match. */
-	for ( i = 0; i < 256 && !pl; i++, page -= MJ_PAGE_BYTES ) {
-		const PageLog *c = EvLog_Find(page);
-
-		if ( c && c->count ) {
-			const EvLogEntry *last = &c->e[(c->oldest + c->count - 1) % MJ_LOG_CAP];
-
-			if ( fi->fault - page <= (uintptr_t)last->size + 2 * MJ_PAGE_BYTES )
-				pl = c;
-		}
+	for ( i = 0; i < 256 && count == 0; i++, page -= MJ_PAGE_BYTES ) {
+		count = EvLog_Collect(page, 0, 0, 1, events, MAX_REPLAY_EVENTS, &wrapped);
 	}
-	replay(pl, 0, 0, 1, &h);
+	replayEvents(events, count, wrapped, &h);
 
 	fprintf(stderr, "Block:        %zu bytes at %p (large allocation, guard "
 	        "page layout)\n", hit->userSize, hit->userAddress);
 	printHistory(&h, cpn, fi->tsc);
 	if ( hit->mode == 1 )
-		fprintf(stderr, "Bug type:     %s\n", h.lastFree
+		fprintf(stderr, "Bug type: %s\n", h.lastFree
 		        ? "Type 1, clean use after free. The block was freed and not reused."
 		        : "unknown, no free in the log");
 	else
-		fprintf(stderr, "Bug type:     not a use after free: the fault is in "
+		fprintf(stderr, "Bug type: not a use after free: the fault is in "
 		        "the guard page next to a live block (buffer overrun)\n");
 }
 

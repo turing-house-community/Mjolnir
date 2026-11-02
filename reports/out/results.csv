@@ -1,0 +1,6 @@
+label,caught,other_exit,total
+glibc (no guard pages),0,0,50
+Original EF (unsynchronized lock),50,0,50
+Mjolnir v1 (global counter log),0,0,50
+Mjolnir v2 plain (locking fix + slots),0,0,50
+Mjolnir v2 timestamp (slots + rdtsc ring log + PC report),1,0,50

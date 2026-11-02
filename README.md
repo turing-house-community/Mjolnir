@@ -95,54 +95,70 @@ A second, smaller bug sat next to it: `malloc()` checked
 two threads call `malloc()` at once. The fix moves the lock to the very
 start of `malloc()`, so only one thread ever runs `initialize()`.
 
-## The timestamp event log, classifier, and report layer
+## The slot allocator, 2-level per-thread log, classifier, and report layer
 
 All of this lives behind `#ifdef MJOLNIR_TIMESTAMP` in `efence.c` and is
 only present in the `timestamp=1` build.
 
-**Event log.** Every allocation and free appends one entry
-`{address, size, type, thread_id, seq}` to a fixed-size array, using
-`atomic_fetch_add()` on a global sequence counter so entries are
-totally ordered across threads even without holding EF's own lock at
-log time.
+**128-byte slot allocator with virtual page aliasing.** Requests up to 1024 bytes
+(8 slots) are served from 128-byte slots, 32 per 4 KB page. Each live block gets
+its own private virtual mapping (`mmap MAP_SHARED`) of a physical page in a `memfd`.
+When freed, only that block's private virtual mapping is marked `PROT_NONE`, so
+concurrent neighbour slots continue operating while stale accesses to the freed
+slot fault immediately on the exact instruction.
 
-**Classifier.** When a guard page is hit, `classifyBug()` walks the log
-for that exact address and finds the most recent free. If a later
-allocation exists after that free, the address was handed back out
-before the stale access happened — **Type 2, ABA style reuse**. If not,
-it is a **Type 1, clean use after free**: accessed after being freed,
-but never reused.
+**Inline assembly PC capture.** Program counter capture uses inline assembly
+to read the instruction pointer directly without call overhead:
+```c
+lea (%%rip), %rax   ; Loads the address of the current instruction into RAX
+```
 
-**Report layer.** `sigsegvHandler()` is installed with `sigaction()`
-and `SA_SIGINFO` at the end of EF's own `initialize()`. On a fault, it:
+**2-level per-thread event log.** Events are stored in a two-level hash map:
+- **Level 1 (threadMap):** Keyed by thread ID (`pthread_t`), mapping to each thread's `ThreadLog`.
+- **Level 2 (ThreadLog.pageMap):** Keyed by `pageKey`, mapping to that thread's `PageLog`.
+- **Capacity:** Each `PageLog` holds a circular buffer of `MJ_LOG_CAP = 1024` entries,
+  sized at least 10 times the expected fill capacity (~32-64 entries per page) so
+  history is preserved without wrapping during benchmarks.
 
-1. Re-opens `allocationList` (EF keeps its own bookkeeping table
-   access-denied except while actively mutating it under the lock; the
-   handler runs outside that lock, so it must explicitly ask for
-   access, or its own read of the table faults a second time).
-2. Takes EF's lock, so no other thread can re-protect the table out
-   from under the handler while it is still reading from it.
-3. Finds which tracked slot the fault address falls in, replays the
-   event log for that slot's address through the classifier, and
-   prints the allocating thread, the freeing thread, and the Type 1 /
-   Type 2 verdict.
-4. Makes sure only the first thread to fault ever gets to print (any
-   other thread that faults at nearly the same moment just blocks,
-   rather than racing to print its own report or tearing the process
-   down mid print with its own `_exit()`), flushes `stderr`, and exits
-   with code 139.
+**Coordinated rdtsc ordering across threads.** Multi-core systems can experience
+cycle counter skew or non-logical observation order across threads. Mjolnir
+coordinates event timestamps by coupling physical CPU cycle counts (`rdtsc`) with
+a globally coordinated atomic monotonic sequence clock (`atomic_fetch_add` with
+sequentially consistent memory order). Cross-thread replays merge events by this
+coordinated sequence number, guaranteeing strict causal total ordering across threads.
 
-A real bug in an earlier version of this layer is worth calling out
-explicitly, because it is the kind of thing this project is itself
-about: the very first working version of the report layer logged an
-allocation event by reading `fullSlot->internalAddress` *after*
-`Page_DenyAccess(allocationList, ...)` had already been called —
-`fullSlot` is a pointer into `allocationList` itself, so that read
-immediately re-faulted on the page that had just been protected. Every
-run produced `eventLogCount == 0` and a fault matched to EF's own
-internal bookkeeping slot, because the "bug" being reported was the
-report layer catching itself. The fix was to read the slot's fields
-into locals before denying access, not after.
+**Classifier.** When a fault occurs, `EvLog_Collect` aggregates and orders
+all events for that page/slot across all threads. The classifier replays the causal
+history: if a subsequent allocation occurred after the free for that slot, it is
+classified as **Type 2 (reuse / ambiguous)**; otherwise, it is a clean
+**Type 1 use-after-free**.
+
+**Report layer.** `sigsegvHandler()` is installed with `sigaction()` and `SA_SIGINFO`.
+On a fault, it:
+1. Re-opens internal allocator metadata tables under `EF_Lock`.
+2. Inspects the fault context (`ucontext_t`), capturing the faulting PC and access type (read/write).
+3. Replays the coordinated 2-level per-thread event log for the faulting address.
+4. Resolves symbols and file:line via `dladdr` and `addr2line`.
+5. Prints a structured report with thread IDs, allocation site, free site, time deltas,
+   and bug classification, then exits with code 139.
+
+## Relevant Links and Documentation
+
+- **HWASanIO: Detecting C/C++ Intra-object Overflows with Memory Shading**:  
+  [ACM DOI: 10.1145/3589250.3596139](https://dl.acm.org/doi/pdf/10.1145/3589250.3596139)  
+  Research on hardware-assisted memory shading for fine-grained intra-object bounds checking,
+  contrasting with page-level permission and aliasing schemes.
+
+- **Bruce Perens on Understanding Ownership and Electric Fence**:  
+  [LinkedIn Post: Understanding Ownership Share](https://www.linkedin.com/posts/bruce-perens_understanding-ownership-share-7401705770792505345-_cv2/)  
+  The creator of Electric Fence discusses memory ownership, safety models, and the
+  architectural origins of guard-page debuggers.
+
+- **Detailed Papers Guide**:  
+  See [docs/papers/README.md](docs/papers/README.md) for annotations on ASan, Oscar, TSan, Cling, FreeGuard, DangSan, FreeSentry, and HWASanIO.
+
+- **Walkthrough of Changes**:  
+  See [docs/CHANGES_EXPLAINED.md](docs/CHANGES_EXPLAINED.md) for an overview of all architecture updates.
 
 ## Running the tests
 
@@ -239,39 +255,10 @@ guard page fault) or constructing a direct unit test against
   sound, but is not expected to appear in a live run under
   `EF_PROTECT_FREE=1`, for the reason above.
 
-## Version 2: slot allocator, rdtsc, per page ring logs, PC in reports
+## Testing and verification
 
-**128 byte slots.** Requests up to 1024 bytes (8 slots) come from 128 byte
-slots, 32 per 4 KB page. A slot address is 128 byte aligned, so its low 7
-bits are flags (allocated, protected, retired, reused). A page address is
-4 KB aligned, so its low 12 bits are page flags (closed, protected).
-Bigger requests, valloc, and the allocator's own memory still use the
-original guard page layout.
-
-**Why catch rate does not drop.** One page has one protection setting, so
-slots sharing a virtual page could not fault individually. Instead the
-physical page lives in a memfd and every block gets its own virtual alias
-of it. Freeing a block makes only that alias PROT_NONE (the slot
-protection bit). Neighbours keep working, and a stale pointer still
-faults on the exact instruction. When a page is full and has no live block
-its home mapping is denied and its RAM is released (the page protection bit).
-With EF_PROTECT_FREE=0, freed blocks go to a per size FIFO and are reused
-only after 64 are waiting. Set EF_DISABLE_SLOTS=1 to turn slots off.
-
-**Tradeoff.** A small block no longer has a guard page right after it, so
-an overrun inside its own slot is not a fault any more. Use
-EF_DISABLE_SLOTS=1 (or EF_PROTECT_BELOW=1) for the original overrun
-test, for example `EF_DISABLE_SLOTS=1 LD_PRELOAD=... ./bin/eftest`.
-
-**Timestamps and logs (timestamp build).** Events are stamped with rdtsc
-(no shared counter, no lock contention). Logs are kept per page in a hash
-map; each page has a 64 entry circular array with an `oldest` index, so old
-events are overwritten and memory per page is fixed.
-
-**Reports** now include the faulting program counter (function+offset and
-file:line when addr2line and -g are available), read or write, and the
-call site, thread and time of the allocation and the free. Type 2 now also
-means a slot that was recycled (ambiguous, reported as such).
-
-New test: `bin/slot_test` (run under LD_PRELOAD). Catch rate of the
-harness is measured with `reports/run_benchmark.sh N`.
+- Unit test for slots: `bin/slot_test` (run with `LD_PRELOAD=./src/libefence_ts.so ./bin/slot_test`).
+- Heap verification: `bin/tstheap` (original EF test suite).
+- Overrun testing: `EF_DISABLE_SLOTS=1 LD_PRELOAD=./src/libefence_ts.so ./bin/eftest`.
+- Structured report & classifier verification: `./reports/run_sanity_check.sh`.
+- Concurrent race benchmark: `./reports/run_benchmark.sh [N]`.

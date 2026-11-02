@@ -8,8 +8,8 @@ access, but ACM and IEEE ones are often paywalled, so for those I only
 link and skip the PDF.
 
 If you only have time for three, read ASan, Oscar and ThreadSanitizer.
-They cover what Mjolnir is compared to, how v2 works, and the kind of bug
-it is built to catch.
+They cover what Mjolnir is compared to, how Mjolnir's slot aliasing works,
+and the kind of bug it is built to catch.
 
 ## What we compare against
 
@@ -27,6 +27,20 @@ Electric Fence and Mjolnir let the hardware fault on a protected page.
 The quarantine idea is also very close to what `EF_PROTECT_FREE` and the
 freed slot queues in `slab.c` do.
 
+**HWASanIO: Detecting C/C++ Intra-object Overflows with Memory Shading**
+Hohentanner, Kasten, Auer. ACM SIGPLAN SOAP 2023.
+https://dl.acm.org/doi/pdf/10.1145/3589250.3596139
+
+HWASanIO extends hardware-assisted AddressSanitizer (HWASan) to detect
+intra-object buffer overflows and sub-object spatial violations through
+"memory shading" (tagging granules inside struct and array layouts).
+It highlights the key contrast between software/hardware tag-based
+sanitizers and page-permission debuggers like Mjolnir: memory shading can
+check fine-grained intra-object boundaries at compile/tag time, whereas
+Mjolnir provides zero-instrumentation, hardware-enforced isolation of
+independent allocations using page aliasing without needing compiler
+instrumentation or specialized pointer-tagging hardware.
+
 **ThreadSanitizer: Data Race Detection in Practice**
 Serebryany, Iskhodzhanov. WBIA 2009.
 https://research.google/pubs/pub35604/
@@ -40,7 +54,7 @@ still holding a pointer to it. TSan looks at the race. Mjolnir catches the
 moment the freed memory is actually touched. They solve different halves
 of the same problem.
 
-## Papers behind the v2 design
+## Papers behind the Mjolnir slot and alias design
 
 **Oscar: A Practical Page-Permissions-Based Scheme for Thwarting Dangling Pointers**
 Dang, Maniatis, Wagner. USENIX Security 2017.
@@ -48,15 +62,15 @@ https://www.usenix.org/conference/usenixsecurity17/technical-sessions/presentati
 PDF: https://people.eecs.berkeley.edu/~daw/papers/oscar-usenix17.pdf
 (`oscar-usenix-security17.pdf`)
 
-This is the one closest to what I did in v2. Oscar gives every allocation
-its own virtual page, but lets many small allocations share one physical
-page by mapping that page several times. Freeing an object only revokes
-its own mapping, so a stale pointer faults right away while its neighbours
-keep working. That is the trick behind the 128 byte slots: 32 slots share
-one physical page in a `memfd`, and each live block gets its own alias of
-it. Without this idea, moving to small slots would have lowered the catch
-rate. If someone asks why the aliasing is there, this is the paper to
-point to.
+This is the one closest to what Mjolnir does for small objects. Oscar gives
+every allocation its own virtual page, but lets many small allocations share
+one physical page by mapping that page several times. Freeing an object only
+revokes its own mapping, so a stale pointer faults right away while its
+neighbours keep working. That is the trick behind Mjolnir's 128 byte slots:
+32 slots share one physical page in a `memfd`, and each live block gets its
+own virtual alias of it. Without this idea, moving to small slots would have
+lowered the catch rate. If someone asks why the aliasing is there, this is
+the paper to point to.
 
 **Cling: A Memory Allocator to Mitigate Dangling Pointers**
 Akritidis. USENIX Security 2010.
@@ -66,8 +80,8 @@ PDF: https://usenix.org/legacy/event/sec10/tech/full_papers/Akritidis.pdf
 
 Cling only reuses freed memory for objects of the same type and size, so a
 dangling pointer can at worst see another object of the same kind. It is
-related to how v2 handles reuse when `EF_PROTECT_FREE=0`: freed slots of
-one size wait in a queue and only get handed out again once enough have
+related to how Mjolnir handles reuse when `EF_PROTECT_FREE=0`: freed slots
+of one size wait in a queue and only get handed out again once enough have
 piled up. The aim is the same, which is to keep freed memory protected for
 as long as possible and keep reuse predictable.
 
@@ -78,9 +92,9 @@ https://arxiv.org/pdf/1709.02746
 
 FreeGuard is a heap allocator that uses guard pages, canaries, and delayed
 and randomised reuse of freed memory, while trying to stay fast. I read it
-mostly for the canary idea. Small blocks in v2 no longer have a guard page
-right after them, and a canary in the unused part of a slot is one of the
-ways I think that overrun detection could be won back.
+mostly for the canary idea. Small blocks in Mjolnir no longer have a guard
+page right after them, and a canary in the unused part of a slot is one of
+the ways overrun detection could be won back.
 
 ## Other ways of stopping use after free
 
@@ -97,8 +111,8 @@ Code: https://github.com/vusec/dangsan
 DangSan records every pointer that points into a heap object. When the
 object is freed, all of those pointers are invalidated, so a later use
 fails. It is built to scale across many threads, which is the same worry
-behind moving the timestamps in Mjolnir to `rdtsc` instead of a shared
-counter.
+behind moving the timestamps in Mjolnir to per-thread logs with coordinated
+sequence ordering instead of a single contended global lock.
 
 **FreeSentry: Protecting Against Use-After-Free Vulnerabilities Due to Dangling Pointers**
 Younan. NDSS 2015.
@@ -122,6 +136,16 @@ reference. The idea is simple: put an inaccessible page after every
 allocation and make freed memory inaccessible, so the hardware stops the
 program on the exact instruction that does the bad access. The comment at
 the top of `efence.c` explains it in the author's own words.
+
+**Understanding Ownership Share and Electric Fence**
+Bruce Perens, 2024.
+https://www.linkedin.com/posts/bruce-perens_understanding-ownership-share-7401705770792505345-_cv2/
+
+Bruce Perens (the original author of Electric Fence) discusses the fundamental
+nature of ownership, open-source sustainability, and the architectural principles
+behind memory safety and tools like Electric Fence. The essay connects resource
+ownership in systems programming directly to how debuggers must enforce clear
+boundaries on allocated buffers.
 
 ## A few notes
 

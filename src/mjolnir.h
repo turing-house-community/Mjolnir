@@ -125,14 +125,36 @@ int  Slab_SizeOf(const void *p, size_t *size);	/* 1 if p was a slot block */
 int  Slab_Lookup(uintptr_t addr, SlabHit *hit);	/* 1 if addr is inside one */
 
 /* ------------------------------------------------------------------------
+ * Inline assembly PC capture.
+ *
+ * lea (%%rip), %rax ; Loads the address of the current instruction into RAX
+ * ------------------------------------------------------------------------ */
+static inline void *
+Mj_GetPC(void)
+{
+#if defined(__x86_64__)
+	void *pc;
+	__asm__ __volatile__(
+		"lea (%%rip), %%rax"
+		: "=a"(pc)
+	);
+	return pc;
+#elif defined(__aarch64__)
+	void *pc;
+	__asm__ __volatile__("adr %0, ." : "=r"(pc));
+	return pc;
+#else
+	return __builtin_return_address(0);
+#endif
+}
+
+/* ------------------------------------------------------------------------
  * evlog.c and report.c: only present in the timestamp build.
  * ------------------------------------------------------------------------ */
 #ifdef MJOLNIR_TIMESTAMP
 
 /*
- * Read the CPU cycle counter. One instruction, no shared memory, so threads
- * never contend on it the way they would on a global sequence counter. The
- * lfence keeps the read from being reordered ahead of earlier loads.
+ * Read the CPU cycle counter. The lfence prevents reordering ahead of earlier loads.
  */
 static inline uint64_t
 Mj_Tsc(void)
@@ -150,35 +172,55 @@ Mj_Tsc(void)
 #endif
 }
 
-#define MJ_LOG_CAP 64u
+/*
+ * Circular log buffer capacity per page.
+ * Kept at least 10 times the expected filled capacity (expected ~32-64 entries,
+ * capacity is 1024 entries).
+ */
+#define MJ_LOG_CAP 1024u
 
 typedef struct {
-	uint64_t  tsc;
-	void     *pc;		/* caller of malloc/free */
-	pthread_t tid;
+	uint64_t  seq;		/* Monotonically coordinated atomic sequence clock */
+	uint64_t  tsc;		/* CPU cycle counter */
+	void     *pc;		/* instruction pointer (via Mj_GetPC or caller) */
+	pthread_t tid;		/* thread ID */
 	uint32_t  size;
-	uint8_t   type;
+	uint8_t   type;		/* MJ_EV_ALLOC or MJ_EV_FREE */
 	uint8_t   slot;
 	uint8_t   nslots;
 	uint8_t   pad;
 } EvLogEntry;
 
 /*
- * One circular array per page. `oldest` points at the oldest entry, which is
- * also the entry the next event overwrites once the array is full, so the
- * newest MJ_LOG_CAP events are always kept and older ones are pruned.
+ * One circular array per page for a thread.
  */
 typedef struct {
 	uintptr_t  key;
 	uint32_t   oldest;
 	uint32_t   count;
-	uint64_t   total;	/* events ever recorded for this page */
+	uint64_t   total;	/* events ever recorded for this page by this thread */
 	EvLogEntry e[MJ_LOG_CAP];
 } PageLog;
 
+/*
+ * Level 1 container: per-thread log.
+ * Maps pageKey -> PageLog* via Level 2 hash map (pageMap).
+ */
+typedef struct ThreadLog {
+	pthread_t         tid;
+	PtrMap            pageMap;	/* Level 2 hash map: pageKey -> PageLog* */
+	struct ThreadLog *next;
+} ThreadLog;
+
 void EvLog_Record(uintptr_t pageKey, unsigned slot, unsigned nslots,
                   size_t size, int type, void *pc);
-const PageLog *EvLog_Find(uintptr_t pageKey);
+
+/*
+ * Collects matching events for a page/slot across all thread logs,
+ * sorted into strict causal total order using the coordinated sequence clock.
+ */
+size_t EvLog_Collect(uintptr_t pageKey, unsigned slot, unsigned nslots, int legacy,
+                     EvLogEntry *out, size_t maxOut, int *outWrapped);
 
 typedef struct {
 	uintptr_t fault;

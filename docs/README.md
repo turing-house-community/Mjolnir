@@ -1,11 +1,19 @@
 # Docs
 Everything that helps people understand and learn from this project.
 
-- Tutorials, notes, design explanations, paper summaries: add as .md files here
-  (e.g. `docs/how-the-scheduler-works.md`). List them below.
-- `demos/`: whatever shows the project at each phase. A screenshot, whiteboard
-  photo, short GIF, terminal output, or a 5-line note. Name them launch.*,
-  midpoint.*, completion.*. Big videos: upload elsewhere and link in project.yml.
+- Tutorials, notes, design explanations, paper summaries: add as .md files here.
+- `docs/papers/README.md`: Annotated list of related research papers and foundational links.
+
+## Relevant Links and Research References
+
+- **HWASanIO: Detecting C/C++ Intra-object Overflows with Memory Shading**:
+  [ACM DOI: 10.1145/3589250.3596139](https://dl.acm.org/doi/pdf/10.1145/3589250.3596139)  
+  Explores fine-grained memory shading for intra-object spatial safety, contrasting with hardware page-guard isolation.
+
+- **Bruce Perens on Understanding Ownership and Electric Fence**:
+  [LinkedIn Post: Understanding Ownership Share](https://www.linkedin.com/posts/bruce-perens_understanding-ownership-share-7401705770792505345-_cv2/)  
+  Original author of Electric Fence discusses memory ownership, safety models, and the origins of guard-page debuggers.
 
 ## Index
-- <docs/your-tutorial.md> — one line on what it covers
+- [docs/papers/README.md](papers/README.md) — Comprehensive guide to related papers (ASan, Oscar, TSan, Cling, FreeGuard, DangSan, FreeSentry, HWASanIO).
+- [docs/CHANGES_EXPLAINED.md](CHANGES_EXPLAINED.md) — Concise walkthrough of the 2-level hashmap log, coordinated rdtsc ordering, inline PC assembly, and catch rate optimizations.

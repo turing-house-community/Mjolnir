@@ -79,14 +79,15 @@ def main():
 		"underneath it changes between rows."
 	)
 	lines.append("")
-	lines.append("## Catch rate")
+	lines.append("## Catch rate and performance")
 	lines.append("")
-	lines.append("| Allocator | Caught the UAF | Other non-zero exit | Catch rate |")
-	lines.append("|---|---|---|---|")
+	lines.append("| Allocator | Caught the UAF | Other non-zero exit | Catch rate | Avg Latency (ms/run) |")
+	lines.append("|---|---|---|---|---|")
 	for r in rows:
+		avg_spd = f"{r['avg_ms']} ms" if r.get('avg_ms') else "n/a"
 		lines.append(
 			f"| {r['label']} | {r['caught']}/{r['total']} | {r['other_exit']} | "
-			f"{pct(r['caught'], r['total'])} |"
+			f"{pct(r['caught'], r['total'])} | {avg_spd} |"
 		)
 	lines.append("")
 

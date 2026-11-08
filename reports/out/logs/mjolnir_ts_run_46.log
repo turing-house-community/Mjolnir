@@ -1,1 +1,11 @@
-Run completed without triggering a UAF this time
+
+================ Mjolnir bug report ================
+Fault address: 0x7f5c9487c280 (read)
+Faulting PC:   0x400708 in 0x400708 (UAF_test_harness.c:87)
+Faulting thread: 140035947783872
+Block:        8 bytes at 0x7f5c9487c280 (slot 5, 1 slot of page 0x7f5c94882000)
+Flags:        slot PROTECTED RETIRED, page open
+Allocated by thread 140035929675456 at 0x4005b0 (UAF_test_harness.c:58), 217.3 us before the fault
+Freed by     thread 140035982747328 at 0x400686 (UAF_test_harness.c:67), 13.0 us before the fault
+Bug type: Type 1, clean use after free. The block was freed and not reused.
+======================================================

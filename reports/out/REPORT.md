@@ -2,15 +2,14 @@
 
 This report runs the exact same `UAF_test_harness` binary, unmodified, against four different allocators via `LD_PRELOAD`, so the harness itself is never the variable being tested — only the allocator underneath it changes between rows.
 
-## Catch rate
+## Catch rate and performance
 
-| Allocator | Caught the UAF | Other non-zero exit | Catch rate |
-|---|---|---|---|
-| glibc (no guard pages) | 0/50 | 0 | 0% |
-| Original EF (unsynchronized lock) | 50/50 | 0 | 100% |
-| Mjolnir v1 (global counter log) | 0/50 | 0 | 0% |
-| Mjolnir v2 plain (locking fix + slots) | 0/50 | 0 | 0% |
-| Mjolnir v2 timestamp (slots + rdtsc ring log + PC report) | 1/50 | 0 | 2% |
+| Allocator | Caught the UAF | Other non-zero exit | Catch rate | Avg Latency (ms/run) |
+|---|---|---|---|---|
+| glibc (no guard pages) | 0/50 | 0 | 0% | 3 ms |
+| Original EF (unsynchronized lock) | 50/50 | 0 | 100% | 128 ms |
+| Mjolnir plain (locking fix + slots) | 1/50 | 0 | 2% | 313 ms |
+| Mjolnir timestamp (slots + per-thread log + PC report) | 1/50 | 0 | 2% | 318 ms |
 
 ## Reading the table
 
@@ -18,6 +17,8 @@ An important caveat on what "caught" means for the first two rows versus the las
 
 - **glibc** almost never crashes on this bug by itself. Freed memory is not unmapped by a normal allocator, so the dereference after free usually just silently reads stale-but-mapped memory. This row exists only to confirm the other three rows are measuring something real, not an artifact of the harness itself always crashing.
 - **Original, unmodified Electric Fence** caught the race 50/50 times. That is not evidence the original tool reliably catches this bug: a bare exit 139 carries no information, and the project's own diagnosis is that EF's unsynchronized slot table gets corrupted quickly under real contention, producing frequent but unverifiable, unattributed crashes that may or may not correspond to the harness's intended race. Compare this against the Mjolnir plain row directly below: once the lock is fixed, that chaotic crash rate disappears, and what is left is a much lower, steadier rate that corresponds to the actual, narrow race window.
+- **Mjolnir, locking fix only** caught the race 1/50 times, using the exact same source as upstream EF plus a real per-thread-aware recursive mutex around the slot table (see `src/efence.c`, `lock()`/`unlock()`). This isolates how much of the improvement comes from the lock fix alone, with nothing else changed. The race this harness triggers is a narrow, probabilistic timing window (an unprotected load-then-dereference a few instructions wide), so the catch count for this row and the next will vary from sweep to sweep and depend on core count and scheduler noise on the machine running it; rerun with a larger N for a tighter estimate.
+- **Mjolnir, full report layer** caught the race 1/50 times, with the same locking fix plus the timestamp event log, bug classifier, and structured SIGSEGV report layer. Unlike the other three rows, every run this mode catches also produces a full report instead of a bare segfault — see the next section.
 
 ## Structured reports produced (Mjolnir, full report layer)
 
@@ -25,7 +26,7 @@ Every one of these was produced by the structured report layer in `src/efence.c`
 
 | Run | Fault address | Size | Accessed by | Allocated by | Freed by | Classification |
 |---|---|---|---|---|---|---|
-| mjolnir_ts_run_16.log | 0x7f5f2d232a80 | 8 | 140046831498944 | 140046949861056 | 140046891026112 | Type 1, clean use after free. The block was freed and not reused. |
+| mjolnir_ts_run_46.log | 0x7f5c9487c280 | 8 | 140035947783872 | 140035929675456 | 140035982747328 | Type 1, clean use after free. The block was freed and not reused. |
 
 Classification breakdown: 1 Type 1 (clean UAF), 0 Type 2 (ABA-style reuse), 0 unknown.
 

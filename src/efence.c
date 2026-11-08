@@ -857,11 +857,6 @@ free(void * address)
 	if ( address == 0 )
 		return;
 
-	/* Pre-lock protect: immediately deny access to the page alias before
-	 * waiting on lock contention, catching concurrent UAF dereferences. */
-	mprotect((void *)((uintptr_t)address & ~MJ_PAGE_FLAG_MASK),
-	         bytesPerPage ? bytesPerPage : 4096, PROT_NONE);
-
 	EF_Lock();
 	freeImpl(address, __builtin_return_address(0));
 	EF_UnLock();

@@ -109,6 +109,8 @@ run_sweep() {
 	local logprefix="$3"
 	local caught=0
 	local crashed_other=0
+	local start_time
+	start_time=$(date +%s%N)
 
 	for i in $(seq 1 "$N"); do
 		local logfile="$LOG_DIR/${logprefix}_run_${i}.log"
@@ -126,12 +128,20 @@ run_sweep() {
 		fi
 	done
 
-	echo "$label,$caught,$crashed_other,$N"
+	local end_time
+	end_time=$(date +%s%N)
+	local elapsed_ms=$(( (end_time - start_time) / 1000000 ))
+	local avg_ms=0
+	if [ "$N" -gt 0 ]; then
+		avg_ms=$(( elapsed_ms / N ))
+	fi
+
+	echo "$label,$caught,$crashed_other,$N,$avg_ms"
 }
 
 echo "== running N=$N sweep per allocator (this takes a while) =="
 RESULTS_FILE="$OUT_DIR/results.csv"
-echo "label,caught,other_exit,total" > "$RESULTS_FILE"
+echo "label,caught,other_exit,total,avg_ms" > "$RESULTS_FILE"
 
 echo "-- glibc (no EF, sanity check only) --"
 run_sweep "glibc (no guard pages)" "" "glibc" >> "$RESULTS_FILE"

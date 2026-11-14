@@ -1,0 +1,11 @@
+
+================ Mjolnir bug report ================
+Fault address: 0x7fd9293516a0 (read)
+Faulting PC:   0x7fd9291ce3e4 in pthread_mutex_lock+0x4 (:?)
+Faulting thread: 140570542741184
+Block:        56 bytes at 0x7fd929351680 (slot 13, 1 slot of page 0x7fd92936b000)
+Flags:        slot PROTECTED RETIRED, page open
+Allocated by thread 140570673895232 at 0x4006d5 (lazylist_test.c:109), 4322.8 us before the fault
+Freed by     thread 140570603960000 at 0x400884 (lazylist_test.c:151), 9.6 us before the fault
+Bug type: Type 1, clean use after free. The block was freed and not reused.
+======================================================

@@ -45,3 +45,10 @@ slot = env.Clone()
 if env['PLATFORM'] == 'posix':
 	slot.Append(LIBS = ["pthread"])
 slot.Program(target = '#bin/slot_test', source = ['slot_test.c'])
+
+# lazylist_test is a concurrent lazy list (Heller et al.) with lock-free
+# lookups and uncoordinated free(curr). Tested with Mjolnir and sanitizers.
+lazylist = env.Clone()
+if env['PLATFORM'] == 'posix':
+	lazylist.Append(LIBS = ["pthread"])
+lazylist.Program(target = '#bin/lazylist_test', source = ['lazylist_test.c'])

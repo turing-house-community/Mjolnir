@@ -1,0 +1,76 @@
+=================================================================
+==11946==ERROR: AddressSanitizer: heap-use-after-free on address 0x7c4feca15308 at pc 0x0000004eac39 bp 0x7befe3391bd0 sp 0x7befe3391bc8
+READ of size 8 at 0x7c4feca15308 thread T10
+    #0 0x0000004eac38 in referenceNode /home/hardikkhandelwal/Mjolnir/tests/lazylist_test.c:88:33
+    #1 0x0000004eb705 in worker_thread /home/hardikkhandelwal/Mjolnir/tests/lazylist_test.c:210:4
+    #2 0x0000004a3fda in asan_thread_start(void*) asan_interceptors.cpp.o
+    #3 0x7fefed9c0c41 in start_thread (/lib64/libc.so.6+0x72c41) (BuildId: 85075e2ae2e13352a1413d41c327dacf6461526c)
+    #4 0x7fefeda445ab in __GI___clone3 (/lib64/libc.so.6+0xf65ab) (BuildId: 85075e2ae2e13352a1413d41c327dacf6461526c)
+
+0x7c4feca15308 is located 8 bytes inside of 56-byte region [0x7c4feca15300,0x7c4feca15338)
+freed by thread T9 here:
+    #0 0x0000004a652a in free (/tmp/lazylist_asan+0x4a652a) (BuildId: c5055530a0823347521bebb9f219210e0605a3cf)
+    #1 0x0000004eb33a in deleteNode /home/hardikkhandelwal/Mjolnir/tests/lazylist_test.c:151:4
+    #2 0x0000004eb728 in worker_thread /home/hardikkhandelwal/Mjolnir/tests/lazylist_test.c:216:4
+    #3 0x0000004a3fda in asan_thread_start(void*) asan_interceptors.cpp.o
+
+previously allocated by thread T4 here:
+    #0 0x0000004a67c8 in malloc (/tmp/lazylist_asan+0x4a67c8) (BuildId: c5055530a0823347521bebb9f219210e0605a3cf)
+    #1 0x0000004eae8e in addNode /home/hardikkhandelwal/Mjolnir/tests/lazylist_test.c:109:28
+    #2 0x0000004eb71b in worker_thread /home/hardikkhandelwal/Mjolnir/tests/lazylist_test.c:213:4
+    #3 0x0000004a3fda in asan_thread_start(void*) asan_interceptors.cpp.o
+
+Thread T10 created by T0 here:
+    #0 0x000000489da5 in pthread_create (/tmp/lazylist_asan+0x489da5) (BuildId: c5055530a0823347521bebb9f219210e0605a3cf)
+    #1 0x0000004eba42 in main /home/hardikkhandelwal/Mjolnir/tests/lazylist_test.c:248:3
+    #2 0x7fefed951680 in __libc_start_call_main (/lib64/libc.so.6+0x3680) (BuildId: 85075e2ae2e13352a1413d41c327dacf6461526c)
+    #3 0x7fefed951797 in __libc_start_main@GLIBC_2.2.5 (/lib64/libc.so.6+0x3797) (BuildId: 85075e2ae2e13352a1413d41c327dacf6461526c)
+    #4 0x000000400714 in _start (/tmp/lazylist_asan+0x400714) (BuildId: c5055530a0823347521bebb9f219210e0605a3cf)
+
+Thread T9 created by T0 here:
+    #0 0x000000489da5 in pthread_create (/tmp/lazylist_asan+0x489da5) (BuildId: c5055530a0823347521bebb9f219210e0605a3cf)
+    #1 0x0000004eba42 in main /home/hardikkhandelwal/Mjolnir/tests/lazylist_test.c:248:3
+    #2 0x7fefed951680 in __libc_start_call_main (/lib64/libc.so.6+0x3680) (BuildId: 85075e2ae2e13352a1413d41c327dacf6461526c)
+    #3 0x7fefed951797 in __libc_start_main@GLIBC_2.2.5 (/lib64/libc.so.6+0x3797) (BuildId: 85075e2ae2e13352a1413d41c327dacf6461526c)
+    #4 0x000000400714 in _start (/tmp/lazylist_asan+0x400714) (BuildId: c5055530a0823347521bebb9f219210e0605a3cf)
+
+Thread T4 created by T0 here:
+    #0 0x000000489da5 in pthread_create (/tmp/lazylist_asan+0x489da5) (BuildId: c5055530a0823347521bebb9f219210e0605a3cf)
+    #1 0x0000004eba42 in main /home/hardikkhandelwal/Mjolnir/tests/lazylist_test.c:248:3
+    #2 0x7fefed951680 in __libc_start_call_main (/lib64/libc.so.6+0x3680) (BuildId: 85075e2ae2e13352a1413d41c327dacf6461526c)
+    #3 0x7fefed951797 in __libc_start_main@GLIBC_2.2.5 (/lib64/libc.so.6+0x3797) (BuildId: 85075e2ae2e13352a1413d41c327dacf6461526c)
+    #4 0x000000400714 in _start (/tmp/lazylist_asan+0x400714) (BuildId: c5055530a0823347521bebb9f219210e0605a3cf)
+
+SUMMARY: AddressSanitizer: heap-use-after-free /home/hardikkhandelwal/Mjolnir/tests/lazylist_test.c:88:33 in referenceNode
+Shadow bytes around the buggy address:
+  0x7c4feca15080: fd fd fd fa fa fa fa fa fd fd fd fd fd fd fd fa
+  0x7c4feca15100: fa fa fa fa fd fd fd fd fd fd fd fa fa fa fa fa
+  0x7c4feca15180: fd fd fd fd fd fd fd fa fa fa fa fa fd fd fd fd
+  0x7c4feca15200: fd fd fd fa fa fa fa fa fd fd fd fd fd fd fd fa
+  0x7c4feca15280: fa fa fa fa fd fd fd fd fd fd fd fa fa fa fa fa
+=>0x7c4feca15300: fd[fd]fd fd fd fd fd fa fa fa fa fa fd fd fd fd
+  0x7c4feca15380: fd fd fd fa fa fa fa fa fd fd fd fd fd fd fd fa
+  0x7c4feca15400: fa fa fa fa fd fd fd fd fd fd fd fa fa fa fa fa
+  0x7c4feca15480: fd fd fd fd fd fd fd fa fa fa fa fa fd fd fd fd
+  0x7c4feca15500: fd fd fd fa fa fa fa fa fd fd fd fd fd fd fd fa
+  0x7c4feca15580: fa fa fa fa fd fd fd fd fd fd fd fa fa fa fa fa
+Shadow byte legend (one shadow byte represents 8 application bytes):
+  Addressable:           00
+  Partially addressable: 01 02 03 04 05 06 07 
+  Heap left redzone:       fa
+  Freed heap region:       fd
+  Stack left redzone:      f1
+  Stack mid redzone:       f2
+  Stack right redzone:     f3
+  Stack after return:      f5
+  Stack use after scope:   f8
+  Global redzone:          f9
+  Global init order:       f6
+  Poisoned by user:        f7
+  Container overflow:      fc
+  Array cookie:            ac
+  Intra object redzone:    bb
+  ASan internal:           fe
+  Left alloca redzone:     ca
+  Right alloca redzone:    cb
+==11946==ABORTING

@@ -85,7 +85,7 @@ The fix is a real `PTHREAD_MUTEX_RECURSIVE` mutex, set up exactly once
 via `pthread_once()`. Recursive locking is required, not just a plain
 mutex, because `calloc()` calls `malloc()` while holding the lock,
 `realloc()` calls `free()` while holding the lock, and
-`allocateMoreSlots()` calls both internally — the same thread
+`allocateMoreSlots()` calls both internally. The same thread
 legitimately needs to re-enter the critical section without
 deadlocking on itself.
 
@@ -209,14 +209,14 @@ build produced, with its Type 1 / Type 2 classification.
 
 Every run above sets `EF_PROTECT_FREE=1`. This is required for Electric
 Fence, in any of its forms here, to retire a freed page forever rather
-than silently reuse it for the next allocation — without it, the exact
+than silently reuse it for the next allocation. Without it, the exact
 window this project is about can close before anything ever touches
 it. The cost is that every allocation made while `EF_PROTECT_FREE=1` is
 in effect becomes a permanent, unrecoverable mapping for the rest of
 the process's life, and the kernel caps how many mappings a process may
 hold (`vm.max_map_count`, usually 65530). `UAF_test_harness.c`'s
 constants are sized to stay well under that ceiling across a full run.
-If you raise them, check `cat /proc/sys/vm/max_map_count` first — going
+If you raise them, check `cat /proc/sys/vm/max_map_count` first. Going
 over it does not look like a missed race, it looks like EF aborting
 with `Internal error in allocator`, which is a failed `mprotect()`, an
 entirely different and unrelated problem.
@@ -225,8 +225,8 @@ entirely different and unrelated problem.
 
 The classifier can identify a Type 2 ABA style reuse whenever the
 event log shows a later allocation after the most recent free for the
-same address. But `EF_PROTECT_FREE=1` — required for Type 1 detection
-in the first place — also means a freed address is *never* handed back
+same address. But `EF_PROTECT_FREE=1`, which is required for Type 1 detection
+in the first place, also means a freed address is *never* handed back
 out again, so a genuine Type 2 case essentially cannot occur under the
 exact settings this benchmark uses. The classifier's Type 2 branch is
 exercised directly in code (see `classifyBug()` in `src/efence.c`) and
@@ -243,7 +243,7 @@ guard page fault) or constructing a direct unit test against
 - The harness's deliberate race is a narrow, probabilistic timing
   window (an unprotected load, then a dereference, a handful of
   instructions apart). The catch rate in any given sweep depends on
-  core count and scheduler noise on the machine it runs on — rerun
+  core count and scheduler noise on the machine it runs on. Rerun
   `run_benchmark.sh` with a larger N for a tighter estimate, and expect
   it to vary between machines.
 - A bare crash from plain glibc or the original, unmodified EF carries
@@ -262,3 +262,48 @@ guard page fault) or constructing a direct unit test against
 - Overrun testing: `EF_DISABLE_SLOTS=1 LD_PRELOAD=./src/libefence_ts.so ./bin/eftest`.
 - Structured report & classifier verification: `./reports/run_sanity_check.sh`.
 - Concurrent race benchmark: `./reports/run_benchmark.sh [N]`.
+- Concurrent lazy list benchmark: `EF_PROTECT_FREE=1 LD_PRELOAD=./src/libefence_ts.so ./bin/lazylist_test 16 2000`.
+
+## Strengths and Weaknesses Against Other Tools
+
+### Strengths of Mjolnir
+1. Zero recompilation needed. You do not need access to the source code or build system. You can drop Mjolnir into any precompiled binary or release build using `LD_PRELOAD`. Competing tools like ASan and TSan require full source code and custom compiler flags.
+2. Native execution speed on memory operations. Mjolnir does not add any extra instructions to application code. Loops and calculations run at full hardware speed with zero delay. Compilers like ASan slow down code by about two times, and TSan slows down code by five to fifteen times.
+3. Full protection across third party libraries and assembly. Mjolnir relies on the CPU memory management unit. If an uninstrumented shared library or raw assembly routine touches freed memory, the hardware triggers a fault immediately.
+4. Zero false positives. Mjolnir only reports an issue when an instruction hits a real page fault on an invalid address. Tools like TSan often report harmless data races on intentional lock-free reads.
+
+### Weaknesses and Trade-offs
+1. Memory mapping limits. Under full protection, each small block uses a virtual page alias. Linux sets a system limit on process mappings, usually around 65000 mappings. Large programs allocating millions of objects need slot recycling enabled.
+2. Lower catch rate on narrow concurrent races. Operating system kernel page table updates take a few microseconds. In multithreaded races where another thread reads a pointer in less than a nanosecond right as it is being freed, Mjolnir has a lower catch rate compared to compiler tools that update user shadow memory directly.
+
+## Work Done and Contributions
+
+### What was originally present
+- The original Electric Fence codebase written by Bruce Perens.
+- A basic page allocation system that placed one 4096 byte guard page after every allocation.
+- An unsynchronized lock mechanism using `getpid()` that completely failed under real multithreading.
+
+### What was added and improved by me
+- Replaced the broken `getpid()` locking logic with a true recursive pthread mutex, allowing safe concurrent memory allocation across threads.
+- Built a 128-byte slot allocator using virtual page aliasing through `memfd_create` and `MAP_SHARED`, letting small allocations up to 1024 bytes get private guard page protection without wasting full pages.
+- Implemented a 2-level per-thread hashmap event log that tracks memory events per thread and per page with pre-allocated 1024 entry circular buffers.
+- Added a globally coordinated sequence clock that links atomic sequence ordering with `rdtsc` cycle counts, ensuring true causal event ordering across different CPU cores.
+- Implemented fast inline assembly using `lea (%%rip), %rax` to capture program counters directly.
+- Created a structured signal handler for `SIGSEGV` that parses `ucontext_t`, resolves symbol names and line numbers with `dladdr`, prints the allocating and freeing thread IDs, and classifies the bug as clean Type 1 use-after-free or Type 2 slot reuse.
+- Created automated test harnesses and benchmarks, including deterministic use-after-free verification, slot allocator unit checks, and concurrent lazy list testing.
+
+## Credits and Acknowledgements
+
+### Project Mentor
+Special thanks and highest credits to Ajay Singh sir, who served as my project mentor throughout the whole semester. His guidance, advice on concurrency testing, and direction shaped the architecture and evaluation of Mjolnir.
+
+### Concurrent Lazy List Implementation
+The concurrent lazy linked list test harness in `tests/lazylist_test.c` is based on the algorithm by S. Heller, M. Herlihy, V. Luchangco, M. Moir, W.N. Scherer III, and N. Shavit from the paper "A Lazy Concurrent List-Based Set Algorithm" (OPODIS 2005). 
+
+Implementation code and lock patterns are referenced and adapted from:
+- Vincent Gramoli's Synchrobench: https://github.com/gramoli/synchrobench/blob/master/c-cpp/src/linkedlists/lazy-list/linkedlist-lock.h
+- Ajay Singh sir's pop_setbench repository: https://gitlab.com/aajayssingh/pop_setbench/-/blob/master/ds/herlihy_lazylist/lazylist_impl.h?ref_type=heads
+
+### Original Electric Fence
+Credits to Bruce Perens and Alexander von Gluck IV for the foundational Electric Fence codebase.
+

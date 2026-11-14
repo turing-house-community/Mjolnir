@@ -16,4 +16,5 @@ Everything that helps people understand and learn from this project.
 
 ## Index
 - [docs/papers/README.md](papers/README.md) — Comprehensive guide to related papers (ASan, Oscar, TSan, Cling, FreeGuard, DangSan, FreeSentry, HWASanIO).
+- [docs/LAZYLIST_REPORT.md](LAZYLIST_REPORT.md) — Benchmark comparison of Mjolnir, ASan, TSan, and Valgrind on a concurrent lazy linked list.
 - [docs/CHANGES_EXPLAINED.md](CHANGES_EXPLAINED.md) — Concise walkthrough of the 2-level hashmap log, coordinated rdtsc ordering, inline PC assembly, and catch rate optimizations.

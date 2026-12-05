@@ -1,0 +1,10 @@
+bin/
+*.o
+*.os
+*.a
+*.so
+.sconsign.dblite
+.sconf_temp/
+config.log
+__pycache__/
+reports/out/original_efence_build/

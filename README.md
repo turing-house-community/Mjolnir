@@ -254,6 +254,10 @@ guard page fault) or constructing a direct unit test against
 - Type 2 (ABA reuse) classification is implemented and logically
   sound, but is not expected to appear in a live run under
   `EF_PROTECT_FREE=1`, for the reason above.
+- Standard allocation entry points `malloc`, `calloc`, `realloc`, `memalign`,
+  `posix_memalign`, `aligned_alloc`, and `valloc` are intercepted. `EF_FREE_WIPES=1` wipes
+  freed slot memory before revoking virtual alias permissions, so wiping
+  works cleanly without triggering false self-faults.
 
 ## Testing and verification
 

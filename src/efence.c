@@ -32,6 +32,7 @@
 #define _GNU_SOURCE
 #include "efence.h"
 #include "mjolnir.h"
+#include <errno.h>
 #include <stdlib.h>
 #include <unistd.h>
 #include <memory.h>
@@ -878,6 +879,46 @@ extern C_LINKAGE void *
 memalign(size_t alignment, size_t size)
 {
 	void *p;
+
+	EF_Lock();
+	p = allocate(alignment, size, __builtin_return_address(0));
+	EF_UnLock();
+	return p;
+}
+
+extern C_LINKAGE int
+posix_memalign(void **memptr, size_t alignment, size_t size)
+{
+	void *p;
+
+	if ( alignment == 0 || (alignment & (alignment - 1)) != 0
+	  || (alignment % sizeof(void *)) != 0 )
+		return EINVAL;
+	if ( alignment > MJ_PAGE_BYTES )
+		return ENOMEM;	/* larger alignments are not supported */
+
+	EF_Lock();
+	p = allocate(alignment, size, __builtin_return_address(0));
+	EF_UnLock();
+	if ( !p )
+		return ENOMEM;
+	*memptr = p;
+	return 0;
+}
+
+extern C_LINKAGE void *
+aligned_alloc(size_t alignment, size_t size)
+{
+	void *p;
+
+	if ( alignment == 0 || (alignment & (alignment - 1)) != 0 ) {
+		errno = EINVAL;
+		return 0;
+	}
+	if ( alignment > MJ_PAGE_BYTES ) {
+		errno = ENOMEM;
+		return 0;
+	}
 
 	EF_Lock();
 	p = allocate(alignment, size, __builtin_return_address(0));

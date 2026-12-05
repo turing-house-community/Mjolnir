@@ -147,3 +147,9 @@ Lazy list test completed successfully without UAF crash.
 ## Summary
 
 The lazy list benchmark shows where Mjolnir is most practical. While compiler-based tools require complete source access and either slow down lookups or produce high data race noise on lock-free reads, Mjolnir runs on normal binaries at native execution speed and uses hardware protection to report the exact use-after-free event cleanly.
+
+## Known Limitations and Allocator Notes
+
+- Full protection (`EF_PROTECT_FREE=1`) retires each freed slot mapping for the lifetime of the process, so total allocations are bounded by the Linux kernel `vm.max_map_count` limit (typically 65530). Large workloads can enable slot quarantine recycling with `EF_PROTECT_FREE=0`.
+- Mjolnir intercepts `malloc`, `calloc`, `realloc`, `memalign`, `posix_memalign`, `aligned_alloc`, and `valloc`, ensuring aligned allocations are tracked and freed safely.
+- When `EF_FREE_WIPES=1` is enabled, `Slab_Free` wipes the block with `0xbd` before revoking page permissions, preventing false use-after-free self-faults during cleanup.

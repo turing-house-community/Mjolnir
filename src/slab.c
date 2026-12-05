@@ -421,15 +421,15 @@ Slab_Free(void *p, void *pc)
 
 	s = a->slab;
 
-	/* Protect first: revoke access immediately so racing readers fault */
+	if ( EF_FREE_WIPES )
+		memset(p, 0xbd, a->userSize);
+
+	/* Protect immediately after wiping so racing readers fault */
 	Page_DenyAccess((void *)aliasBase(a), MJ_PAGE_BYTES);
 	a->tag = (a->tag & ~(uintptr_t)MJ_SLOT_ALLOCATED) | MJ_SLOT_PROTECTED;
 	s->live--;
 
 	EvLog_Record(pageKey(s), a->firstSlot, a->nslots, a->userSize, MJ_EV_FREE, pc);
-
-	if ( EF_FREE_WIPES )
-		memset(p, 0xbd, a->userSize);
 
 	if ( EF_PROTECT_FREE )
 		a->tag |= MJ_SLOT_RETIRED;

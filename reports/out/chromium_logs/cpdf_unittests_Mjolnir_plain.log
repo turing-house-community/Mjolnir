@@ -1,0 +1,419 @@
+Note: Google Test filter = CPDF*:StreamAccTest.*:-*DeathTest*
+[==========] Running 148 tests from 39 test suites.
+[----------] Global test environment set-up.
+[----------] 14 tests from CPDFPageContentGeneratorTest
+[ RUN      ] CPDFPageContentGeneratorTest.ProcessRect
+[       OK ] CPDFPageContentGeneratorTest.ProcessRect (0 ms)
+[ RUN      ] CPDFPageContentGeneratorTest.Bug937
+[       OK ] CPDFPageContentGeneratorTest.Bug937 (0 ms)
+[ RUN      ] CPDFPageContentGeneratorTest.ProcessPath
+[       OK ] CPDFPageContentGeneratorTest.ProcessPath (0 ms)
+[ RUN      ] CPDFPageContentGeneratorTest.ProcessGraphics
+[       OK ] CPDFPageContentGeneratorTest.ProcessGraphics (1 ms)
+[ RUN      ] CPDFPageContentGeneratorTest.ProcessStandardText
+[       OK ] CPDFPageContentGeneratorTest.ProcessStandardText (7 ms)
+[ RUN      ] CPDFPageContentGeneratorTest.ProcessText
+[       OK ] CPDFPageContentGeneratorTest.ProcessText (2 ms)
+[ RUN      ] CPDFPageContentGeneratorTest.ProcessTextWithUnsupportedType3Font
+[       OK ] CPDFPageContentGeneratorTest.ProcessTextWithUnsupportedType3Font (0 ms)
+[ RUN      ] CPDFPageContentGeneratorTest.ProcessEmptyForm
+[       OK ] CPDFPageContentGeneratorTest.ProcessEmptyForm (0 ms)
+[ RUN      ] CPDFPageContentGeneratorTest.ProcessFormWithPath
+[       OK ] CPDFPageContentGeneratorTest.ProcessFormWithPath (0 ms)
+[ RUN      ] CPDFPageContentGeneratorTest.ProcessContentMarksWithProperties
+[       OK ] CPDFPageContentGeneratorTest.ProcessContentMarksWithProperties (0 ms)
+[ RUN      ] CPDFPageContentGeneratorTest.GenerateContentWrapsStreamWithoutLeadingSave
+[       OK ] CPDFPageContentGeneratorTest.GenerateContentWrapsStreamWithoutLeadingSave (1 ms)
+[ RUN      ] CPDFPageContentGeneratorTest.GenerateContentBalancesUnmatchedSaves
+[       OK ] CPDFPageContentGeneratorTest.GenerateContentBalancesUnmatchedSaves (1 ms)
+[ RUN      ] CPDFPageContentGeneratorTest.GenerateContentBalancesUnmatchedSavesWithCTM
+[       OK ] CPDFPageContentGeneratorTest.GenerateContentBalancesUnmatchedSavesWithCTM (2 ms)
+[ RUN      ] CPDFPageContentGeneratorTest.GenerateContentRemovesStreamAndAddsNewObject
+[       OK ] CPDFPageContentGeneratorTest.GenerateContentRemovesStreamAndAddsNewObject (2 ms)
+[----------] 14 tests from CPDFPageContentGeneratorTest (23 ms total)
+
+[----------] 1 test from CPDFCIDFontTest
+[ RUN      ] CPDFCIDFontTest.Bug920636
+[       OK ] CPDFCIDFontTest.Bug920636 (0 ms)
+[----------] 1 test from CPDFCIDFontTest (0 ms total)
+
+[----------] 2 tests from CPDFCMapParserTest
+[ RUN      ] CPDFCMapParserTest.GetCode
+[       OK ] CPDFCMapParserTest.GetCode (0 ms)
+[ RUN      ] CPDFCMapParserTest.GetCodeRange
+[       OK ] CPDFCMapParserTest.GetCodeRange (0 ms)
+[----------] 2 tests from CPDFCMapParserTest (0 ms total)
+
+[----------] 1 test from CPDFSimpleFontTest
+[ RUN      ] CPDFSimpleFontTest.BaseFontNameWithSubsetting
+[       OK ] CPDFSimpleFontTest.BaseFontNameWithSubsetting (1 ms)
+[----------] 1 test from CPDFSimpleFontTest (1 ms total)
+
+[----------] 13 tests from CPDFToUnicodeMapTest
+[ RUN      ] CPDFToUnicodeMapTest.StringToCode
+[       OK ] CPDFToUnicodeMapTest.StringToCode (0 ms)
+[ RUN      ] CPDFToUnicodeMapTest.StringToWideString
+[       OK ] CPDFToUnicodeMapTest.StringToWideString (0 ms)
+[ RUN      ] CPDFToUnicodeMapTest.HandleBeginBFCharRejectsInvalidCidValues
+[       OK ] CPDFToUnicodeMapTest.HandleBeginBFCharRejectsInvalidCidValues (0 ms)
+[ RUN      ] CPDFToUnicodeMapTest.HandleBeginBFCharBadCount
+[       OK ] CPDFToUnicodeMapTest.HandleBeginBFCharBadCount (0 ms)
+[ RUN      ] CPDFToUnicodeMapTest.HandleBeginBFCharTolerateOutOfSpecCount
+[       OK ] CPDFToUnicodeMapTest.HandleBeginBFCharTolerateOutOfSpecCount (1 ms)
+[ RUN      ] CPDFToUnicodeMapTest.HandleBeginBFRangeRejectsInvalidCidValues
+[       OK ] CPDFToUnicodeMapTest.HandleBeginBFRangeRejectsInvalidCidValues (0 ms)
+[ RUN      ] CPDFToUnicodeMapTest.HandleBeginBFRangeRejectsMismatchedBracket
+[       OK ] CPDFToUnicodeMapTest.HandleBeginBFRangeRejectsMismatchedBracket (0 ms)
+[ RUN      ] CPDFToUnicodeMapTest.HandleBeginBFRangeBadCount
+[       OK ] CPDFToUnicodeMapTest.HandleBeginBFRangeBadCount (0 ms)
+[ RUN      ] CPDFToUnicodeMapTest.HandleBeginBFRangeGoodCount
+[       OK ] CPDFToUnicodeMapTest.HandleBeginBFRangeGoodCount (0 ms)
+[ RUN      ] CPDFToUnicodeMapTest.HandleBeginBFRangeDestLargeValue
+[       OK ] CPDFToUnicodeMapTest.HandleBeginBFRangeDestLargeValue (2 ms)
+[ RUN      ] CPDFToUnicodeMapTest.InsertIntoMaps
+[       OK ] CPDFToUnicodeMapTest.InsertIntoMaps (0 ms)
+[ RUN      ] CPDFToUnicodeMapTest.SucceedingMapsSupersedePreceding
+[       OK ] CPDFToUnicodeMapTest.SucceedingMapsSupersedePreceding (4 ms)
+[ RUN      ] CPDFToUnicodeMapTest.NonBmpUnicodeLookup
+[       OK ] CPDFToUnicodeMapTest.NonBmpUnicodeLookup (0 ms)
+[----------] 13 tests from CPDFToUnicodeMapTest (10 ms total)
+
+[----------] 1 test from CPDFTrueTypeFontTest
+[ RUN      ] CPDFTrueTypeFontTest.AllUnicodeCmapsTreatedEqually
+[       OK ] CPDFTrueTypeFontTest.AllUnicodeCmapsTreatedEqually (3 ms)
+[----------] 1 test from CPDFTrueTypeFontTest (3 ms total)
+
+[----------] 1 test from CPDFCalGrayTest
+[ RUN      ] CPDFCalGrayTest.TranslateImageLine
+[       OK ] CPDFCalGrayTest.TranslateImageLine (0 ms)
+[----------] 1 test from CPDFCalGrayTest (0 ms total)
+
+[----------] 1 test from CPDFCalRGBTest
+[ RUN      ] CPDFCalRGBTest.TranslateImageLine
+[       OK ] CPDFCalRGBTest.TranslateImageLine (0 ms)
+[----------] 1 test from CPDFCalRGBTest (0 ms total)
+
+[----------] 6 tests from CPDFColorStateTest
+[ RUN      ] CPDFColorStateTest.CopyFillColorFrom
+[       OK ] CPDFColorStateTest.CopyFillColorFrom (0 ms)
+[ RUN      ] CPDFColorStateTest.CopyStrokeColorFrom
+[       OK ] CPDFColorStateTest.CopyStrokeColorFrom (0 ms)
+[ RUN      ] CPDFColorStateTest.SetFillColorSpaceResetsFillColor
+[       OK ] CPDFColorStateTest.SetFillColorSpaceResetsFillColor (0 ms)
+[ RUN      ] CPDFColorStateTest.SetStrokeColorSpaceResetsStrokeColor
+[       OK ] CPDFColorStateTest.SetStrokeColorSpaceResetsStrokeColor (0 ms)
+[ RUN      ] CPDFColorStateTest.SetPatternColorSpace
+[       OK ] CPDFColorStateTest.SetPatternColorSpace (0 ms)
+[ RUN      ] CPDFColorStateTest.SetPatternColorSpaceWithUnderlyingColorSpace
+[       OK ] CPDFColorStateTest.SetPatternColorSpaceWithUnderlyingColorSpace (0 ms)
+[----------] 6 tests from CPDFColorStateTest (3 ms total)
+
+[----------] 4 tests from CPDFDeviceCSTest
+[ RUN      ] CPDFDeviceCSTest.DefaultColor
+[       OK ] CPDFDeviceCSTest.DefaultColor (0 ms)
+[ RUN      ] CPDFDeviceCSTest.GetRGBFromGray
+[       OK ] CPDFDeviceCSTest.GetRGBFromGray (0 ms)
+[ RUN      ] CPDFDeviceCSTest.GetRGBFromRGB
+[       OK ] CPDFDeviceCSTest.GetRGBFromRGB (0 ms)
+[ RUN      ] CPDFDeviceCSTest.GetRGBFromCMYK
+[       OK ] CPDFDeviceCSTest.GetRGBFromCMYK (0 ms)
+[----------] 4 tests from CPDFDeviceCSTest (0 ms total)
+
+[----------] 3 tests from CPDFDIBTest
+[ RUN      ] CPDFDIBTest.DefaultDecode4BitsPerComponent
+[       OK ] CPDFDIBTest.DefaultDecode4BitsPerComponent (0 ms)
+[ RUN      ] CPDFDIBTest.DefaultDecode8BitsPerComponent
+[       OK ] CPDFDIBTest.DefaultDecode8BitsPerComponent (0 ms)
+[ RUN      ] CPDFDIBTest.DefaultDecode16BitsPerComponent
+[       OK ] CPDFDIBTest.DefaultDecode16BitsPerComponent (0 ms)
+[----------] 3 tests from CPDFDIBTest (2 ms total)
+
+[----------] 4 tests from CPDFFunction
+[ RUN      ] CPDFFunction.BadFunctionType
+[       OK ] CPDFFunction.BadFunctionType (0 ms)
+[ RUN      ] CPDFFunction.NoDomain
+[       OK ] CPDFFunction.NoDomain (0 ms)
+[ RUN      ] CPDFFunction.EmptyDomain
+[       OK ] CPDFFunction.EmptyDomain (0 ms)
+[ RUN      ] CPDFFunction.NoRange
+[       OK ] CPDFFunction.NoRange (0 ms)
+[----------] 4 tests from CPDFFunction (0 ms total)
+
+[----------] 6 tests from CPDF_PageTest
+[ RUN      ] CPDF_PageTest.IsValidPageDict
+[       OK ] CPDF_PageTest.IsValidPageDict (0 ms)
+[ RUN      ] CPDF_PageTest.IsValidPageDictWrongTypes
+[       OK ] CPDF_PageTest.IsValidPageDictWrongTypes (0 ms)
+[ RUN      ] CPDF_PageTest.IsValidPageDictReference
+[       OK ] CPDF_PageTest.IsValidPageDictReference (0 ms)
+[ RUN      ] CPDF_PageTest.IsValidPageDictLoose
+[       OK ] CPDF_PageTest.IsValidPageDictLoose (0 ms)
+[ RUN      ] CPDF_PageTest.IsValidPageDictLooseWrongTypes
+[       OK ] CPDF_PageTest.IsValidPageDictLooseWrongTypes (0 ms)
+[ RUN      ] CPDF_PageTest.IsValidPageDictLooseReference
+[       OK ] CPDF_PageTest.IsValidPageDictLooseReference (0 ms)
+[----------] 6 tests from CPDF_PageTest (2 ms total)
+
+[----------] 4 tests from CPDFPageImageCacheTest
+[ RUN      ] CPDFPageImageCacheTest.RenderBug1924
+[       OK ] CPDFPageImageCacheTest.RenderBug1924 (14 ms)
+[ RUN      ] CPDFPageImageCacheTest.RenderReducedDctThenFullSize
+[       OK ] CPDFPageImageCacheTest.RenderReducedDctThenFullSize (3 ms)
+[ RUN      ] CPDFPageImageCacheTest.RenderReducedDctWithSMask
+[       OK ] CPDFPageImageCacheTest.RenderReducedDctWithSMask (3 ms)
+[ RUN      ] CPDFPageImageCacheTest.NonMcuAlignedDctIsNotReduced
+[       OK ] CPDFPageImageCacheTest.NonMcuAlignedDctIsNotReduced (2 ms)
+[----------] 4 tests from CPDFPageImageCacheTest (23 ms total)
+
+[----------] 1 test from CPDFPageObjectHolder
+[ RUN      ] CPDFPageObjectHolder.GraphicsDataAsKey
+[       OK ] CPDFPageObjectHolder.GraphicsDataAsKey (0 ms)
+[----------] 1 test from CPDFPageObjectHolder (0 ms total)
+
+[----------] 1 test from CPDFPSProcTest
+[ RUN      ] CPDFPSProcTest.AddOperator
+[       OK ] CPDFPSProcTest.AddOperator (0 ms)
+[----------] 1 test from CPDFPSProcTest (0 ms total)
+
+[----------] 9 tests from CPDFPSEngineTest
+[ RUN      ] CPDFPSEngineTest.Basic
+[       OK ] CPDFPSEngineTest.Basic (0 ms)
+[ RUN      ] CPDFPSEngineTest.DivByZero
+[       OK ] CPDFPSEngineTest.DivByZero (0 ms)
+[ RUN      ] CPDFPSEngineTest.Ceiling
+[       OK ] CPDFPSEngineTest.Ceiling (0 ms)
+[ RUN      ] CPDFPSEngineTest.Floor
+[       OK ] CPDFPSEngineTest.Floor (0 ms)
+[ RUN      ] CPDFPSEngineTest.Round
+[       OK ] CPDFPSEngineTest.Round (0 ms)
+[ RUN      ] CPDFPSEngineTest.Truncate
+[       OK ] CPDFPSEngineTest.Truncate (0 ms)
+[ RUN      ] CPDFPSEngineTest.Comparisons
+[       OK ] CPDFPSEngineTest.Comparisons (0 ms)
+[ RUN      ] CPDFPSEngineTest.Logic
+[       OK ] CPDFPSEngineTest.Logic (0 ms)
+[ RUN      ] CPDFPSEngineTest.MathFunctions
+[       OK ] CPDFPSEngineTest.MathFunctions (0 ms)
+[----------] 9 tests from CPDFPSEngineTest (0 ms total)
+
+[----------] 2 tests from CPDFStreamContentParserTest
+[ RUN      ] CPDFStreamContentParserTest.PDFFindKeyAbbreviation
+[       OK ] CPDFStreamContentParserTest.PDFFindKeyAbbreviation (0 ms)
+[ RUN      ] CPDFStreamContentParserTest.PDFFindValueAbbreviation
+[       OK ] CPDFStreamContentParserTest.PDFFindValueAbbreviation (0 ms)
+[----------] 2 tests from CPDFStreamContentParserTest (0 ms total)
+
+[----------] 2 tests from CPDFStreamContentParserPathTest
+[ RUN      ] CPDFStreamContentParserPathTest.PathsDoNotKeepPointsOfPreviousPaths
+[       OK ] CPDFStreamContentParserPathTest.PathsDoNotKeepPointsOfPreviousPaths (1 ms)
+[ RUN      ] CPDFStreamContentParserPathTest.LargePathFollowedByAnotherPath
+[       OK ] CPDFStreamContentParserPathTest.LargePathFollowedByAnotherPath (0 ms)
+[----------] 2 tests from CPDFStreamContentParserPathTest (1 ms total)
+
+[----------] 1 test from CPDFStreamParserTest
+[ RUN      ] CPDFStreamParserTest.ReadHexString
+[       OK ] CPDFStreamParserTest.ReadHexString (0 ms)
+[----------] 1 test from CPDFStreamParserTest (0 ms total)
+
+[----------] 3 tests from CPDFNumber
+[ RUN      ] CPDFNumber.WriteToFloat
+[       OK ] CPDFNumber.WriteToFloat (0 ms)
+[ RUN      ] CPDFNumber.WriteToInt
+[       OK ] CPDFNumber.WriteToInt (0 ms)
+[ RUN      ] CPDFNumber.WriteToOverflowIntString
+[       OK ] CPDFNumber.WriteToOverflowIntString (0 ms)
+[----------] 3 tests from CPDFNumber (1 ms total)
+
+[----------] 6 tests from StreamAccTest
+[ RUN      ] StreamAccTest.ReadRawDataFailed
+[       OK ] StreamAccTest.ReadRawDataFailed (0 ms)
+[ RUN      ] StreamAccTest.DataStreamLifeTime
+[       OK ] StreamAccTest.DataStreamLifeTime (0 ms)
+[ RUN      ] StreamAccTest.MemoryStreamMutationPreservesLoadedData
+[       OK ] StreamAccTest.MemoryStreamMutationPreservesLoadedData (0 ms)
+[ RUN      ] StreamAccTest.ImageAccFlateDataSurvivesStreamMutation
+[       OK ] StreamAccTest.ImageAccFlateDataSurvivesStreamMutation (0 ms)
+[ RUN      ] StreamAccTest.FilteredDataSurvivesStreamMutation
+[       OK ] StreamAccTest.FilteredDataSurvivesStreamMutation (0 ms)
+[ RUN      ] StreamAccTest.MutableSeekableStreamSnapshotAndEmptyRead
+[       OK ] StreamAccTest.MutableSeekableStreamSnapshotAndEmptyRead (0 ms)
+[----------] 6 tests from StreamAccTest (1 ms total)
+
+[----------] 4 tests from CPDFDocRenderDataTest
+[ RUN      ] CPDFDocRenderDataTest.TransferFunctionOne
+[       OK ] CPDFDocRenderDataTest.TransferFunctionOne (2 ms)
+[ RUN      ] CPDFDocRenderDataTest.TransferFunctionArray
+[       OK ] CPDFDocRenderDataTest.TransferFunctionArray (3 ms)
+[ RUN      ] CPDFDocRenderDataTest.TransferFunctionClamping
+[       OK ] CPDFDocRenderDataTest.TransferFunctionClamping (1 ms)
+[ RUN      ] CPDFDocRenderDataTest.BadTransferFunctions
+[       OK ] CPDFDocRenderDataTest.BadTransferFunctions (1 ms)
+[----------] 4 tests from CPDFDocRenderDataTest (8 ms total)
+
+[----------] 1 test from CPDFActionTest
+[ RUN      ] CPDFActionTest.GetType
+[       OK ] CPDFActionTest.GetType (5 ms)
+[----------] 1 test from CPDFActionTest (5 ms total)
+
+[----------] 4 tests from CPDFAnnotTest
+[ RUN      ] CPDFAnnotTest.RectFromQuadPointsArray
+[       OK ] CPDFAnnotTest.RectFromQuadPointsArray (0 ms)
+[ RUN      ] CPDFAnnotTest.BoundingRectFromQuadPoints
+[       OK ] CPDFAnnotTest.BoundingRectFromQuadPoints (0 ms)
+[ RUN      ] CPDFAnnotTest.RectFromQuadPoints
+[       OK ] CPDFAnnotTest.RectFromQuadPoints (0 ms)
+[ RUN      ] CPDFAnnotTest.QuadPointCount
+[       OK ] CPDFAnnotTest.QuadPointCount (0 ms)
+[----------] 4 tests from CPDFAnnotTest (1 ms total)
+
+[----------] 6 tests from CPDFAnnotListTest
+[ RUN      ] CPDFAnnotListTest.CreatePopupAnnotFromPdfEncoded
+[       OK ] CPDFAnnotListTest.CreatePopupAnnotFromPdfEncoded (1 ms)
+[ RUN      ] CPDFAnnotListTest.CreatePopupAnnotFromUnicode
+[       OK ] CPDFAnnotListTest.CreatePopupAnnotFromUnicode (1 ms)
+[ RUN      ] CPDFAnnotListTest.CreatePopupAnnotFromEmptyPdfEncoded
+[       OK ] CPDFAnnotListTest.CreatePopupAnnotFromEmptyPdfEncoded (1 ms)
+[ RUN      ] CPDFAnnotListTest.CreatePopupAnnotFromEmptyUnicode
+[       OK ] CPDFAnnotListTest.CreatePopupAnnotFromEmptyUnicode (1 ms)
+[ RUN      ] CPDFAnnotListTest.CreatePopupAnnotFromEmptyUnicodedWithEscape
+[       OK ] CPDFAnnotListTest.CreatePopupAnnotFromEmptyUnicodedWithEscape (0 ms)
+[ RUN      ] CPDFAnnotListTest.ClosedPopupAppearanceObjects
+[       OK ] CPDFAnnotListTest.ClosedPopupAppearanceObjects (4 ms)
+[----------] 6 tests from CPDFAnnotListTest (9 ms total)
+
+[----------] 1 test from CPDFDefaultAppearanceTest
+[ RUN      ] CPDFDefaultAppearanceTest.FindTagParamFromStart
+[       OK ] CPDFDefaultAppearanceTest.FindTagParamFromStart (0 ms)
+[----------] 1 test from CPDFDefaultAppearanceTest (0 ms total)
+
+[----------] 1 test from CPDFDestTest
+[ RUN      ] CPDFDestTest.GetXYZ
+[       OK ] CPDFDestTest.GetXYZ (0 ms)
+[----------] 1 test from CPDFDestTest (0 ms total)
+
+[----------] 4 tests from CPDFFileSpecTest
+[ RUN      ] CPDFFileSpecTest.EncodeDecodeFileName
+[       OK ] CPDFFileSpecTest.EncodeDecodeFileName (0 ms)
+[ RUN      ] CPDFFileSpecTest.GetFileName
+[       OK ] CPDFFileSpecTest.GetFileName (0 ms)
+[ RUN      ] CPDFFileSpecTest.GetFileStream
+[       OK ] CPDFFileSpecTest.GetFileStream (0 ms)
+[ RUN      ] CPDFFileSpecTest.GetParamsDict
+[       OK ] CPDFFileSpecTest.GetParamsDict (0 ms)
+[----------] 4 tests from CPDFFileSpecTest (1 ms total)
+
+[----------] 2 tests from CPDFFormFieldTest
+[ RUN      ] CPDFFormFieldTest.GetFullNameForDict
+[       OK ] CPDFFormFieldTest.GetFullNameForDict (0 ms)
+[ RUN      ] CPDFFormFieldTest.IsItemSelected
+[       OK ] CPDFFormFieldTest.IsItemSelected (3 ms)
+[----------] 2 tests from CPDFFormFieldTest (4 ms total)
+
+[----------] 3 tests from CPDFGenerateAPTest
+[ RUN      ] CPDFGenerateAPTest.GenerateFormAPEncodesFontName
+[       OK ] CPDFGenerateAPTest.GenerateFormAPEncodesFontName (1 ms)
+[ RUN      ] CPDFGenerateAPTest.GenerateFreeTextAPEncodesFontName
+[       OK ] CPDFGenerateAPTest.GenerateFreeTextAPEncodesFontName (1 ms)
+[ RUN      ] CPDFGenerateAPTest.GenerateDefaultAppearanceWithColorEncodesFontName
+[       OK ] CPDFGenerateAPTest.GenerateDefaultAppearanceWithColorEncodesFontName (1 ms)
+[----------] 3 tests from CPDFGenerateAPTest (4 ms total)
+
+[----------] 10 tests from CPDFIconFitTest
+[ RUN      ] CPDFIconFitTest.NullDict
+[       OK ] CPDFIconFitTest.NullDict (0 ms)
+[ RUN      ] CPDFIconFitTest.ScaleMethod
+[       OK ] CPDFIconFitTest.ScaleMethod (0 ms)
+[ RUN      ] CPDFIconFitTest.IsProportionalScale
+[       OK ] CPDFIconFitTest.IsProportionalScale (0 ms)
+[ RUN      ] CPDFIconFitTest.GetFittingBounds
+[       OK ] CPDFIconFitTest.GetFittingBounds (0 ms)
+[ RUN      ] CPDFIconFitTest.GetIconBottomLeftPosition
+[       OK ] CPDFIconFitTest.GetIconBottomLeftPosition (0 ms)
+[ RUN      ] CPDFIconFitTest.GetScaleAlways
+[       OK ] CPDFIconFitTest.GetScaleAlways (0 ms)
+[ RUN      ] CPDFIconFitTest.GetScaleBigger
+[       OK ] CPDFIconFitTest.GetScaleBigger (0 ms)
+[ RUN      ] CPDFIconFitTest.GetScaleSmaller
+[       OK ] CPDFIconFitTest.GetScaleSmaller (0 ms)
+[ RUN      ] CPDFIconFitTest.GetScaleNever
+[       OK ] CPDFIconFitTest.GetScaleNever (0 ms)
+[ RUN      ] CPDFIconFitTest.GetImageOffset
+[       OK ] CPDFIconFitTest.GetImageOffset (0 ms)
+[----------] 10 tests from CPDFIconFitTest (1 ms total)
+
+[----------] 1 test from CPDFInteractiveFormTest
+[ RUN      ] CPDFInteractiveFormTest.LoadFieldsWithReferencedNames
+[       OK ] CPDFInteractiveFormTest.LoadFieldsWithReferencedNames (0 ms)
+[----------] 1 test from CPDFInteractiveFormTest (0 ms total)
+
+[----------] 9 tests from CPDFMetadataTest
+[ RUN      ] CPDFMetadataTest.CheckSharedFormEmailAtTopLevel
+[       OK ] CPDFMetadataTest.CheckSharedFormEmailAtTopLevel (0 ms)
+[ RUN      ] CPDFMetadataTest.CheckSharedFormAcrobatAtTopLevel
+[       OK ] CPDFMetadataTest.CheckSharedFormAcrobatAtTopLevel (0 ms)
+[ RUN      ] CPDFMetadataTest.CheckSharedFormFilesystemAtTopLevel
+[       OK ] CPDFMetadataTest.CheckSharedFormFilesystemAtTopLevel (0 ms)
+[ RUN      ] CPDFMetadataTest.CheckSharedFormWithoutWorkflow
+[       OK ] CPDFMetadataTest.CheckSharedFormWithoutWorkflow (0 ms)
+[ RUN      ] CPDFMetadataTest.CheckSharedFormAsChild
+[       OK ] CPDFMetadataTest.CheckSharedFormAsChild (0 ms)
+[ RUN      ] CPDFMetadataTest.CheckSharedFormAsNoAdhoc
+[       OK ] CPDFMetadataTest.CheckSharedFormAsNoAdhoc (0 ms)
+[ RUN      ] CPDFMetadataTest.CheckSharedFormExceedMaxDepth
+[       OK ] CPDFMetadataTest.CheckSharedFormExceedMaxDepth (2 ms)
+[ RUN      ] CPDFMetadataTest.CheckSharedFormWrongNamespace
+[       OK ] CPDFMetadataTest.CheckSharedFormWrongNamespace (0 ms)
+[ RUN      ] CPDFMetadataTest.CheckSharedFormMultipleErrors
+[       OK ] CPDFMetadataTest.CheckSharedFormMultipleErrors (0 ms)
+[----------] 9 tests from CPDFMetadataTest (6 ms total)
+
+[----------] 6 tests from CPDFNameTreeTest
+[ RUN      ] CPDFNameTreeTest.GetUnicodeNameWithBOM
+[       OK ] CPDFNameTreeTest.GetUnicodeNameWithBOM (0 ms)
+[ RUN      ] CPDFNameTreeTest.GetFromTreeWithLimitsArrayWith4Items
+[       OK ] CPDFNameTreeTest.GetFromTreeWithLimitsArrayWith4Items (0 ms)
+[ RUN      ] CPDFNameTreeTest.AddIntoNames
+[       OK ] CPDFNameTreeTest.AddIntoNames (0 ms)
+[ RUN      ] CPDFNameTreeTest.AddIntoEmptyNames
+[       OK ] CPDFNameTreeTest.AddIntoEmptyNames (0 ms)
+[ RUN      ] CPDFNameTreeTest.AddIntoKids
+[       OK ] CPDFNameTreeTest.AddIntoKids (1 ms)
+[ RUN      ] CPDFNameTreeTest.DeleteFromKids
+[       OK ] CPDFNameTreeTest.DeleteFromKids (1 ms)
+[----------] 6 tests from CPDFNameTreeTest (4 ms total)
+
+[----------] 2 tests from CPDFLinkExtractTest
+[ RUN      ] CPDFLinkExtractTest.CheckMailLink
+[       OK ] CPDFLinkExtractTest.CheckMailLink (0 ms)
+[ RUN      ] CPDFLinkExtractTest.CheckWebLink
+[       OK ] CPDFLinkExtractTest.CheckWebLink (1 ms)
+[----------] 2 tests from CPDFLinkExtractTest (1 ms total)
+
+[----------] 4 tests from CPDFContentstreamWriteUtils
+[ RUN      ] CPDFContentstreamWriteUtils.WriteFloat
+[       OK ] CPDFContentstreamWriteUtils.WriteFloat (0 ms)
+[ RUN      ] CPDFContentstreamWriteUtils.WriteMatrix
+[       OK ] CPDFContentstreamWriteUtils.WriteMatrix (0 ms)
+[ RUN      ] CPDFContentstreamWriteUtils.WritePoint
+[       OK ] CPDFContentstreamWriteUtils.WritePoint (0 ms)
+[ RUN      ] CPDFContentstreamWriteUtils.WriteRect
+[       OK ] CPDFContentstreamWriteUtils.WriteRect (0 ms)
+[----------] 4 tests from CPDFContentstreamWriteUtils (0 ms total)
+
+[----------] 2 tests from CPDFSDKAppStreamTest
+[ RUN      ] CPDFSDKAppStreamTest.SetAsTextFieldEncodesFontAlias
+[       OK ] CPDFSDKAppStreamTest.SetAsTextFieldEncodesFontAlias (2 ms)
+[ RUN      ] CPDFSDKAppStreamTest.SetAsPushButtonEncodesIconAlias
+[       OK ] CPDFSDKAppStreamTest.SetAsPushButtonEncodesIconAlias (2 ms)
+[----------] 2 tests from CPDFSDKAppStreamTest (4 ms total)
+
+[----------] 2 tests from CPDFSDKHelpersTest
+[ RUN      ] CPDFSDKHelpersTest.NulTerminateMaybeCopyAndReturnLength
+[       OK ] CPDFSDKHelpersTest.NulTerminateMaybeCopyAndReturnLength (0 ms)
+[ RUN      ] CPDFSDKHelpersTest.ParsePageRangeString
+[       OK ] CPDFSDKHelpersTest.ParsePageRangeString (3 ms)
+[----------] 2 tests from CPDFSDKHelpersTest (3 ms total)
+
+[----------] Global test environment tear-down
+[==========] 148 tests from 39 test suites ran. (139 ms total)
+[  PASSED  ] 148 tests.

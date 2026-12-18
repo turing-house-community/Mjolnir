@@ -1,0 +1,21 @@
+Note: Google Test filter = StreamAccTest.*
+[==========] Running 6 tests from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 6 tests from StreamAccTest
+[ RUN      ] StreamAccTest.ReadRawDataFailed
+[       OK ] StreamAccTest.ReadRawDataFailed (0 ms)
+[ RUN      ] StreamAccTest.DataStreamLifeTime
+[       OK ] StreamAccTest.DataStreamLifeTime (0 ms)
+[ RUN      ] StreamAccTest.MemoryStreamMutationPreservesLoadedData
+[       OK ] StreamAccTest.MemoryStreamMutationPreservesLoadedData (0 ms)
+[ RUN      ] StreamAccTest.ImageAccFlateDataSurvivesStreamMutation
+[       OK ] StreamAccTest.ImageAccFlateDataSurvivesStreamMutation (0 ms)
+[ RUN      ] StreamAccTest.FilteredDataSurvivesStreamMutation
+[       OK ] StreamAccTest.FilteredDataSurvivesStreamMutation (0 ms)
+[ RUN      ] StreamAccTest.MutableSeekableStreamSnapshotAndEmptyRead
+[       OK ] StreamAccTest.MutableSeekableStreamSnapshotAndEmptyRead (0 ms)
+[----------] 6 tests from StreamAccTest (1 ms total)
+
+[----------] Global test environment tear-down
+[==========] 6 tests from 1 test suite ran. (1 ms total)
+[  PASSED  ] 6 tests.

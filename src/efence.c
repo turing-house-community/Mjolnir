@@ -988,6 +988,30 @@ valloc (size_t size)
 	return p;
 }
 
+extern C_LINKAGE size_t
+malloc_usable_size(void * ptr)
+{
+	size_t	size = 0;
+
+	if ( ptr == 0 )
+		return 0;
+
+	EF_Lock();
+	if ( allocationList != 0 && !Slab_SizeOf(ptr, &size) ) {
+		Slot *	slot;
+
+		if ( !noAllocationListProtection )
+			Page_AllowAccess(allocationList, allocationListSize);
+		slot = slotForUserAddress(ptr);
+		if ( slot != 0 && slot->mode == ALLOCATED )
+			size = slot->userSize;
+		if ( !noAllocationListProtection )
+			Page_DenyAccess(allocationList, allocationListSize);
+	}
+	EF_UnLock();
+	return size;
+}
+
 #ifdef MJOLNIR_TIMESTAMP
 /* Find the guard page block holding addr. Caller holds the lock. */
 int
